@@ -29,7 +29,11 @@ namespace ZodiacBuddy.Stages.Animus;
 
 internal partial class AnimusManager
 {
-    private unsafe IBattleNpc? GetBestLeveEnemy(string? priorityTargetName = null, string? excludeName = null)
+    private unsafe IBattleNpc? GetBestLeveEnemy(
+        string? priorityTargetName = null,
+        uint priorityTargetBNpcNameId = 0,
+        string? excludeName = null,
+        uint excludeBNpcNameId = 0)
     {
         var leveDirector = GetActiveLeveDirector();
         if (leveDirector == null)
@@ -46,11 +50,11 @@ internal partial class AnimusManager
                 || !FateTargeting.IsAttackableEnemy(npc)
                 || !BelongsToLeveDirector(npc, leveDirector))
                 continue;
-            if (!string.IsNullOrEmpty(excludeName) && npc.Name.TextValue.Equals(excludeName, StringComparison.OrdinalIgnoreCase))
+            if (MatchesBattleNpc(npc, excludeName, excludeBNpcNameId))
                 continue;
 
             var distance = player == null ? 0f : Vector3.Distance(player.Position, npc.Position);
-            if (!string.IsNullOrEmpty(priorityTargetName) && npc.Name.TextValue.Equals(priorityTargetName, StringComparison.OrdinalIgnoreCase))
+            if (MatchesBattleNpc(npc, priorityTargetName, priorityTargetBNpcNameId))
             {
                 if (distance < priorityDistance)
                 {
@@ -67,9 +71,9 @@ internal partial class AnimusManager
         }
         return priority ?? best;
     }
-    private unsafe IBattleNpc? GetNearestHostileEnemyByName(string? name)
+    private unsafe IBattleNpc? GetNearestHostileEnemyByName(string? name, uint bnpcNameId = 0)
     {
-        if (string.IsNullOrEmpty(name))
+        if (string.IsNullOrEmpty(name) && bnpcNameId == 0)
             return null;
 
         var leveDirector = GetActiveLeveDirector();
@@ -83,7 +87,7 @@ internal partial class AnimusManager
         {
             if (obj is not IBattleNpc npc
                 || !FateTargeting.IsAttackableEnemy(npc)
-                || !npc.Name.TextValue.Equals(name, StringComparison.OrdinalIgnoreCase)
+                || !MatchesBattleNpc(npc, name, bnpcNameId)
                 || !BelongsToLeveDirector(npc, leveDirector))
                 continue;
 
@@ -95,9 +99,13 @@ internal partial class AnimusManager
         }
         return best;
     }
-    private unsafe IGameObject? FindNearestNamedObject(string? name, bool targetableOnly)
+    private unsafe IGameObject? FindNearestNamedObject(
+        string? name,
+        bool targetableOnly,
+        uint[]? baseIds = null,
+        uint bnpcNameId = 0)
     {
-        if (string.IsNullOrEmpty(name))
+        if (string.IsNullOrEmpty(name) && (baseIds == null || baseIds.Length == 0) && bnpcNameId == 0)
             return null;
 
         var leveDirector = GetActiveLeveDirector();
@@ -111,7 +119,7 @@ internal partial class AnimusManager
         {
             if (obj.Address == nint.Zero
                 || targetableOnly && !obj.IsTargetable
-                || !obj.Name.TextValue.Equals(name, StringComparison.OrdinalIgnoreCase)
+                || !MatchesLeveObject(obj, name, baseIds, bnpcNameId)
                 || !BelongsToLeveDirector(obj, leveDirector))
                 continue;
 
@@ -122,6 +130,20 @@ internal partial class AnimusManager
             bestDistance = distance;
         }
         return best;
+    }
+    private static bool MatchesBattleNpc(IBattleNpc npc, string? name, uint bnpcNameId)
+        => (bnpcNameId != 0 && npc.NameId == bnpcNameId)
+            || (!string.IsNullOrEmpty(name) && npc.Name.TextValue.Equals(name, StringComparison.OrdinalIgnoreCase));
+
+    private static bool MatchesLeveObject(IGameObject obj, string? name, uint[]? baseIds, uint bnpcNameId)
+    {
+        if (bnpcNameId != 0 && obj is IBattleNpc battleNpc && battleNpc.NameId == bnpcNameId)
+            return true;
+
+        if (baseIds is { Length: > 0 } && baseIds.Contains(obj.BaseId))
+            return true;
+
+        return !string.IsNullOrEmpty(name) && obj.Name.TextValue.Equals(name, StringComparison.OrdinalIgnoreCase);
     }
     private unsafe Director* GetActiveLeveDirector()
         => LeveDirectorOwnership.GetActive(_leveContext.AutomationTarget.LeveId);

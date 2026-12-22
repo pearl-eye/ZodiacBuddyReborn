@@ -306,12 +306,13 @@ internal partial class AnimusManager
         if (hud == null)
             return result;
 
+        var targetName = target.Name.Trim();
         foreach (var marker in hud->MapMarkers)
         {
             if (marker.IconId != LeveMarkerIconId)
                 continue;
-            var tooltip = marker.TooltipString == null ? string.Empty : marker.TooltipString->ToString();
-            if (tooltip.Equals(target.Name, StringComparison.OrdinalIgnoreCase))
+            var tooltip = marker.TooltipString == null ? string.Empty : marker.TooltipString->ToString().Trim();
+            if (tooltip.Equals(targetName, StringComparison.OrdinalIgnoreCase))
                 result.Add(new Vector3(marker.Position.X, marker.Position.Y, marker.Position.Z));
         }
         return result;

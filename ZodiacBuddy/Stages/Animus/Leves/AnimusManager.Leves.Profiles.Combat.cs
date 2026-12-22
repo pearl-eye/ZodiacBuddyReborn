@@ -158,7 +158,7 @@ internal partial class AnimusManager
         if (TryBeginLeveReturn(work))
             return;
 
-        if (TryDriveLeveCombatTarget(GetBestLeveEnemy(spec.PriorityTargetName), "Fighting"))
+        if (TryDriveLeveCombatTarget(GetBestLeveEnemy(spec.PriorityTargetName, spec.PriorityTargetBNpcNameId), "Fighting"))
             return;
 
         if (_leveContext.CombatTargetId != 0)
@@ -238,7 +238,7 @@ internal partial class AnimusManager
             return;
 
         ClearLeveCombatTarget("rounds area clear");
-        if (FindNearestNamedObject(spec.ObjectiveObjectName, true) is { } destination)
+        if (FindNearestNamedObject(spec.ObjectiveObjectName, true, spec.ObjectiveObjectBaseIds) is { } destination)
         {
             var distance = Player.Object == null ? 0f : Vector3.Distance(Player.Object.Position, destination.Position);
             _leveContext.AutomationStatus = $"Moving to {spec.ObjectiveObjectName} at {distance:F1}y to spring the next ambush.";
@@ -278,7 +278,7 @@ internal partial class AnimusManager
             return;
         }
 
-        if (FindNearestNamedObject(spec.ObjectiveObjectName, true) is { } parchment)
+        if (FindNearestNamedObject(spec.ObjectiveObjectName, true, spec.ObjectiveObjectBaseIds) is { } parchment)
         {
             var distance = Player.Object == null ? 0f : Vector3.Distance(Player.Object.Position, parchment.Position);
             if (distance > LeveObjectiveObjectInteractDistance)
@@ -321,7 +321,7 @@ internal partial class AnimusManager
         if (TryBeginLeveReturn(work))
             return;
 
-        var emergedTarget = GetNearestHostileEnemyByName(spec.EmergedTargetName);
+        var emergedTarget = GetNearestHostileEnemyByName(spec.EmergedTargetName, spec.EmergedTargetBNpcNameId);
         if (emergedTarget != null)
         {
             ResetLeveLureInteractionSettle();
@@ -332,7 +332,7 @@ internal partial class AnimusManager
         var haveItem = GetLeveKeyItemCount(spec.EventItemId) > 0;
         if (haveItem)
         {
-            var spawnedObjective = GetBestLeveEnemy(excludeName: spec.ItemSourceName);
+            var spawnedObjective = GetBestLeveEnemy(excludeName: spec.ItemSourceName, excludeBNpcNameId: spec.ItemSourceBNpcNameId);
             if (spawnedObjective != null)
             {
                 ResetLeveLureInteractionSettle();
@@ -341,7 +341,7 @@ internal partial class AnimusManager
             }
         }
 
-        if (haveItem && FindNearestNamedObject(spec.PrimeTargetName, true) is { } prime)
+        if (haveItem && FindNearestNamedObject(spec.PrimeTargetName, true, spec.PrimeTargetBaseIds) is { } prime)
         {
             ClearLeveCombatTarget("using lure item");
             var distance = Player.Object == null ? 0f : Vector3.Distance(Player.Object.Position, prime.Position);
@@ -396,7 +396,7 @@ internal partial class AnimusManager
         ResetLeveLureInteractionSettle();
         if (!haveItem)
         {
-            var itemSource = GetNearestHostileEnemyByName(spec.ItemSourceName);
+            var itemSource = GetNearestHostileEnemyByName(spec.ItemSourceName, spec.ItemSourceBNpcNameId);
             if (itemSource != null)
             {
                 TryDriveLeveCombatTarget(itemSource, "Farming lure item from");
@@ -404,7 +404,7 @@ internal partial class AnimusManager
             }
         }
 
-        if (TryDriveLeveCombatTarget(GetBestLeveEnemy(excludeName: haveItem ? spec.ItemSourceName : null), "Clearing lure objective"))
+        if (TryDriveLeveCombatTarget(GetBestLeveEnemy(excludeName: haveItem ? spec.ItemSourceName : null, excludeBNpcNameId: haveItem ? spec.ItemSourceBNpcNameId : 0u), "Clearing lure objective"))
             return;
 
         ClearLeveCombatTarget("lure area clear");
@@ -431,7 +431,7 @@ internal partial class AnimusManager
         if (TryBeginLeveReturn(work))
             return;
 
-        var charge = FindNearestNamedObject(spec.ProtectedChargeName, false);
+        var charge = FindNearestNamedObject(spec.ProtectedChargeName, false, bnpcNameId: spec.ProtectedChargeBNpcNameId);
         if (TryDriveLeveCombatTarget(GetBestLeveDefenseThreat(charge), "Defending charge from"))
             return;
 

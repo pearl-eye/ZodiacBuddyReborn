@@ -49,6 +49,9 @@ internal struct LeveObjectiveDefinition : IBraveObjectiveDefinition
 {
     public string Name { get; init; }
     public string Issuer { get; init; }
+    public string IssuerName { get; init; }
+    public uint IssuerBaseId { get; init; }
+    public byte GrandCompanyId { get; init; }
     public string ZoneName { get; init; }
     public uint ZoneId { get; init; }
     public string LocationName { get; init; }

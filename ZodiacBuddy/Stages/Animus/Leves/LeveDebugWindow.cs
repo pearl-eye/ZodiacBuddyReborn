@@ -192,12 +192,14 @@ internal sealed unsafe class LeveDebugWindow : Window
         if (!ImGui.CollapsingHeader("Issuer objects", ImGuiTreeNodeFlags.DefaultOpen))
             return;
 
-        var issuerName = GetIssuerName(selected.Issuer);
+        var issuerName = BraveLeveCatalog.ResolveIssuerName(selected);
         var player = Player.Object;
         var found = false;
         foreach (var obj in Svc.Objects)
         {
-            if (!obj.Name.TextValue.Equals(issuerName, StringComparison.OrdinalIgnoreCase))
+            var matches = (selected.IssuerBaseId != 0 && obj.BaseId == selected.IssuerBaseId)
+                || (!string.IsNullOrEmpty(issuerName) && obj.Name.TextValue.Equals(issuerName, StringComparison.OrdinalIgnoreCase));
+            if (!matches)
                 continue;
 
             found = true;
@@ -207,7 +209,7 @@ internal sealed unsafe class LeveDebugWindow : Window
         }
 
         if (!found)
-            ImGui.TextDisabled($"No loaded object named '{issuerName}'.");
+            ImGui.TextDisabled($"No loaded object named '{issuerName}' (baseId={selected.IssuerBaseId}).");
     }
 
     private static void DrawVendorMenu()
@@ -342,7 +344,7 @@ internal sealed unsafe class LeveDebugWindow : Window
         var found = false;
         foreach (var obj in Svc.Objects)
         {
-            var expectedName = names.Contains(obj.Name.TextValue);
+            var expectedName = MatchesProfileObject(obj, selected.LeveId, names);
             if (obj is IBattleNpc npc)
             {
                 var director = IsLeveDirectorObject(npc);
@@ -398,26 +400,29 @@ internal sealed unsafe class LeveDebugWindow : Window
         if (relicNote != null && BraveBook.TryGetLeveTarget(relicNote->RelicNoteId, selected.LeveId, out var currentBookTarget))
             Service.PluginLog.Debug($"[ZodiacBuddy/LEVE] Book relicNoteId={relicNote->RelicNoteId} selectedLeveId={selected.LeveId} slot={currentBookTarget.LeveSlot} complete={relicNote->IsLeveComplete(currentBookTarget.LeveSlot)}.");
 
-        var issuerName = GetIssuerName(selected.Issuer);
+        var issuerName = BraveLeveCatalog.ResolveIssuerName(selected);
+        var profileNames = GetProfileObjectNames(selected.LeveId);
         var player = Player.Object;
         foreach (var obj in Svc.Objects)
         {
-            if (obj.Name.TextValue.Equals(issuerName, StringComparison.OrdinalIgnoreCase))
+            var matchesIssuer = (selected.IssuerBaseId != 0 && obj.BaseId == selected.IssuerBaseId)
+                || (!string.IsNullOrEmpty(issuerName) && obj.Name.TextValue.Equals(issuerName, StringComparison.OrdinalIgnoreCase));
+            if (matchesIssuer)
             {
                 var baseId = obj.Address == nint.Zero ? 0u : ((FFXIVGameObject*)obj.Address)->BaseId;
                 var distance = player == null ? -1f : Vector3.Distance(player.Position, obj.Position);
                 Service.PluginLog.Debug($"[ZodiacBuddy/LEVE] Issuer object name='{obj.Name.TextValue}' gameObjectId={obj.GameObjectId} entityId={obj.EntityId} baseId={baseId} targetable={obj.IsTargetable} distance={distance:F1} position={obj.Position}.");
             }
 
-            var profileNames = GetProfileObjectNames(selected.LeveId);
-            if (obj is IBattleNpc npc && (FateTargeting.GetNameplateIconId(npc) == LeveEnemyNameplateIconId || IsLeveDirectorObject(npc) || profileNames.Contains(npc.Name.TextValue)))
+            var matchesProfile = MatchesProfileObject(obj, selected.LeveId, profileNames);
+            if (obj is IBattleNpc npc && (FateTargeting.GetNameplateIconId(npc) == LeveEnemyNameplateIconId || IsLeveDirectorObject(npc) || matchesProfile))
             {
                 var distance = player == null ? -1f : Vector3.Distance(player.Position, npc.Position);
                 var npcEventId = npc.Address == nint.Zero ? default : ((FFXIVGameObject*)npc.Address)->EventId;
                 var npcOwnedByActiveDirector = activeDirector != null && npc.Address != nint.Zero && (npcEventId == activeDirector->Info.EventId || ((FFXIVGameObject*)npc.Address)->EventHandler == (FFXIVClientStructs.FFXIV.Client.Game.Event.EventHandler*)activeDirector);
-                Service.PluginLog.Debug($"[ZodiacBuddy/LEVE] Objective actor name='{npc.Name.TextValue}' id={npc.GameObjectId} baseId={npc.BaseId} nameId={npc.NameId} icon={FateTargeting.GetNameplateIconId(npc)} eventId=0x{npcEventId.Id:X8} entry={npcEventId.EntryId} eventContent=0x{(ushort)npcEventId.ContentId:X4} activeDirector={npcOwnedByActiveDirector} hp={npc.CurrentHp}/{npc.MaxHp} targetable={npc.IsTargetable} dead={npc.IsDead} hostile={FateTargeting.IsHostileEnemy(npc)} kind={npc.BattleNpcKind} distance={distance:F1} targetObjectId={npc.TargetObjectId} profileName={profileNames.Contains(npc.Name.TextValue)}.");
+                Service.PluginLog.Debug($"[ZodiacBuddy/LEVE] Objective actor name='{npc.Name.TextValue}' id={npc.GameObjectId} baseId={npc.BaseId} nameId={npc.NameId} icon={FateTargeting.GetNameplateIconId(npc)} eventId=0x{npcEventId.Id:X8} entry={npcEventId.EntryId} eventContent=0x{(ushort)npcEventId.ContentId:X4} activeDirector={npcOwnedByActiveDirector} hp={npc.CurrentHp}/{npc.MaxHp} targetable={npc.IsTargetable} dead={npc.IsDead} hostile={FateTargeting.IsHostileEnemy(npc)} kind={npc.BattleNpcKind} distance={distance:F1} targetObjectId={npc.TargetObjectId} profileName={matchesProfile}.");
             }
-            else if (profileNames.Contains(obj.Name.TextValue))
+            else if (matchesProfile)
             {
                 var distance = player == null ? -1f : Vector3.Distance(player.Position, obj.Position);
                 var objectEventId = obj.Address == nint.Zero ? default : ((FFXIVGameObject*)obj.Address)->EventId;
@@ -486,8 +491,30 @@ internal sealed unsafe class LeveDebugWindow : Window
             if (!string.IsNullOrEmpty(name))
                 names.Add(name);
         if (spec.Kind == LeveExecutionKind.BeckonEscort)
-            names.Add("Mine Hound");
+            names.Add(LeveExecutionProfiles.GetBeckonEscortName());
         return names;
+    }
+
+    private static bool MatchesProfileObject(IGameObject obj, uint leveId, System.Collections.Generic.HashSet<string> profileNames)
+    {
+        if (profileNames.Contains(obj.Name.TextValue))
+            return true;
+
+        if (!LeveExecutionProfiles.TryGet(leveId, out var spec))
+            return false;
+
+        if (obj is IBattleNpc npc)
+        {
+            if ((spec.PriorityTargetBNpcNameId != 0 && npc.NameId == spec.PriorityTargetBNpcNameId)
+                || (spec.ProtectedChargeBNpcNameId != 0 && npc.NameId == spec.ProtectedChargeBNpcNameId)
+                || (spec.ItemSourceBNpcNameId != 0 && npc.NameId == spec.ItemSourceBNpcNameId)
+                || (spec.EmergedTargetBNpcNameId != 0 && npc.NameId == spec.EmergedTargetBNpcNameId)
+                || (spec.Kind == LeveExecutionKind.BeckonEscort && npc.NameId == LeveExecutionProfiles.BeckonEscortBNpcNameId))
+                return true;
+        }
+
+        return (spec.ObjectiveObjectBaseIds is { Length: > 0 } && spec.ObjectiveObjectBaseIds.Contains(obj.BaseId))
+            || (spec.PrimeTargetBaseIds is { Length: > 0 } && spec.PrimeTargetBaseIds.Contains(obj.BaseId));
     }
 
     private static bool IsLeveDirectorObject(IGameObject obj)
@@ -507,12 +534,6 @@ internal sealed unsafe class LeveDebugWindow : Window
         }
 
         return 0;
-    }
-
-    private static string GetIssuerName(string issuer)
-    {
-        var suffix = issuer.IndexOf(" (", StringComparison.Ordinal);
-        return suffix < 0 ? issuer : issuer[..suffix];
     }
 
     private static bool IsStringValue(ValueType type)

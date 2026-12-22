@@ -171,14 +171,17 @@ internal struct BraveBook {
                     var leveName = leve.Name.ExtractText();
 
                     var position = BraveBookLocationCatalog.GetLevePosition(leveId);
-                    var issuerName = BraveLeveCatalog.GetIssuer(leveId);
+                    var issuerInfo = BraveLeveCatalog.GetIssuerInfo(leveId);
 
                     var zoneName = position.TerritoryType.Value.PlaceName.Value.Name.ExtractText();
                     var zoneId = position.TerritoryType.RowId;
 
                     braveBook.Leves[i] = new LeveObjectiveDefinition {
                         Name = leveName,
-                        Issuer = issuerName,
+                        Issuer = issuerInfo.DisplayIssuer,
+                        IssuerName = issuerInfo.IssuerName,
+                        IssuerBaseId = issuerInfo.IssuerBaseId,
+                        GrandCompanyId = issuerInfo.GrandCompanyId,
                         ZoneName = zoneName,
                         ZoneId = zoneId,
                         LocationName = string.Empty,

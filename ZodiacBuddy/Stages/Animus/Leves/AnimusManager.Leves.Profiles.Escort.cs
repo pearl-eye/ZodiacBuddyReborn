@@ -16,6 +16,7 @@ using FFXIVClientStructs.FFXIV.Client.Game.UI;
 using FFXIVClientStructs.FFXIV.Client.UI;
 using FFXIVClientStructs.FFXIV.Client.UI.Agent;
 using FFXIVClientStructs.FFXIV.Component.GUI;
+using Lumina.Excel.Sheets;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -316,11 +317,31 @@ internal partial class AnimusManager
         if (_leveContext.LastBeckonAt != DateTime.MinValue && (DateTime.Now - _leveContext.LastBeckonAt).TotalMilliseconds < LeveEscortBeckonCooldownMs)
             return false;
 
+        var command = GetBeckonEmoteCommand();
         TargetSystem.Instance()->Target = (GameObject*)escort.Address;
-        Chat.ExecuteCommand("/beckon");
+        Chat.ExecuteCommand(command);
         _leveContext.LastBeckonAt = DateTime.Now;
-        Service.PluginLog.Verbose($"[ZodiacBuddy/LEVE] /beckon issued to '{escort.Name.TextValue}' from {Vector3.Distance(player.Position, escort.Position):F1}y.");
+        Service.PluginLog.Verbose($"[ZodiacBuddy/LEVE] {command} issued to '{escort.Name.TextValue}' from {Vector3.Distance(player.Position, escort.Position):F1}y.");
         return true;
+    }
+    private static string GetBeckonEmoteCommand()
+    {
+        try
+        {
+            var sheet = Service.DataManager.GetExcelSheet<Emote>();
+            if (sheet != null && sheet.TryGetRow(8, out var emote))
+            {
+                var command = emote.TextCommand.ValueNullable?.Command.ExtractText().Trim();
+                if (!string.IsNullOrEmpty(command))
+                    return command;
+            }
+        }
+        catch
+        {
+            // Fall back to /beckon.
+        }
+
+        return "/beckon";
     }
     private void ResetLeveEscortMotionTracking()
     {

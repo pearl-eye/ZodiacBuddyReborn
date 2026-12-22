@@ -1,5 +1,6 @@
 using Dalamud.Game.ClientState.Conditions;
 using Dalamud.Game.ClientState.Objects.Types;
+using Dalamud.Memory;
 using Dalamud.Plugin.Services;
 using ECommons;
 using ECommons.Automation;
@@ -110,11 +111,10 @@ internal partial class AnimusManager
     }
     private unsafe void DriveGuildLeveSelection(AtkUnitBase* guildLeve)
     {
-        var selectedName = guildLeve->AtkValues[1233].String.Value == null
-            ? string.Empty
-            : guildLeve->AtkValues[1233].String.ToString();
+        var targetName = _leveContext.AutomationTarget.Name.Trim();
+        var selectedName = ReadAtkString(guildLeve->AtkValues[1233]);
 
-        if (selectedName.Equals(_leveContext.AutomationTarget.Name, StringComparison.OrdinalIgnoreCase)
+        if (selectedName.Equals(targetName, StringComparison.OrdinalIgnoreCase)
             && GenericHelpers.TryGetAddonByName<AtkUnitBase>("JournalDetail", out var journalDetail)
             && journalDetail != null
             && GenericHelpers.IsAddonReady(journalDetail))
@@ -135,8 +135,8 @@ internal partial class AnimusManager
             if (!IsLeveGuildStringValue(value.Type))
                 break;
 
-            var name = value.String.ToString();
-            if (!name.Equals(_leveContext.AutomationTarget.Name, StringComparison.OrdinalIgnoreCase))
+            var name = ReadAtkString(value);
+            if (!name.Equals(targetName, StringComparison.OrdinalIgnoreCase))
                 continue;
 
             if (EzThrottler.Throttle("ZBR_LeveSelectExact", 700))
@@ -147,12 +147,16 @@ internal partial class AnimusManager
             return;
         }
 
-        var unavailableMessage = $"Exact LeveId={_leveContext.AutomationTarget.LeveId} '{_leveContext.AutomationTarget.Name}' is not currently offered by {GetLeveIssuerName(_leveContext.AutomationTarget.Issuer)}.";
+        var unavailableMessage = $"Exact LeveId={_leveContext.AutomationTarget.LeveId} '{_leveContext.AutomationTarget.Name}' is not currently offered by {GetLeveIssuerName(_leveContext.AutomationTarget)}.";
         if (_leveContext.AllowUnavailableReturn)
             BeginLeveUnavailableClose(unavailableMessage);
         else
             FailLeveAutomation(unavailableMessage);
     }
+    private static unsafe string ReadAtkString(AtkValue value)
+        => IsLeveGuildStringValue(value.Type) && value.String.Value != null
+            ? MemoryHelper.ReadSeStringNullTerminated((nint)value.String.Value).GetText().Trim()
+            : string.Empty;
     private static bool IsLeveGuildStringValue(AtkValueType type)
         => type is AtkValueType.String or AtkValueType.ManagedString or AtkValueType.ConstString;
     private static unsafe bool TryDriveLeveTalk()
@@ -166,13 +170,19 @@ internal partial class AnimusManager
     }
     private unsafe IGameObject? FindLeveIssuer(LeveObjectiveDefinition target)
     {
-        var issuerName = GetLeveIssuerName(target.Issuer);
+        var issuerName = GetLeveIssuerName(target);
+        var issuerBaseId = target.IssuerBaseId;
         var player = Player.Object;
         IGameObject? best = null;
         var bestDistance = float.MaxValue;
         foreach (var obj in Svc.Objects)
         {
-            if (obj.Address == nint.Zero || !obj.IsTargetable || !obj.Name.TextValue.Equals(issuerName, StringComparison.OrdinalIgnoreCase))
+            if (obj.Address == nint.Zero || !obj.IsTargetable)
+                continue;
+
+            var matches = (issuerBaseId != 0 && obj.BaseId == issuerBaseId)
+                || (!string.IsNullOrEmpty(issuerName) && obj.Name.TextValue.Equals(issuerName, StringComparison.OrdinalIgnoreCase));
+            if (!matches)
                 continue;
 
             var distance = player == null ? 0f : Vector3.Distance(player.Position, obj.Position);
@@ -188,12 +198,22 @@ internal partial class AnimusManager
         if (master.Entries.Length == 0 || !EzThrottler.Throttle("ZBR_LeveIssuerMenu", 700))
             return;
 
-        var company = GetLeveGrandCompany(_leveContext.AutomationTarget.Issuer);
-        if (!string.IsNullOrEmpty(company))
+        var gcId = BraveLeveCatalog.ResolveGrandCompanyId(_leveContext.AutomationTarget);
+        if (gcId != 0)
         {
+            var company = BraveLeveCatalog.GetGrandCompanyName(gcId);
             foreach (var entry in master.Entries)
             {
-                if (!entry.Text.Contains(company, StringComparison.OrdinalIgnoreCase))
+                if (!BraveLeveCatalog.IsExactGrandCompanyMenuEntry(entry.Text, gcId))
+                    continue;
+                Service.PluginLog.Verbose($"[ZodiacBuddy/LEVE] Selecting exact Grand Company issuer menu index {entry.Index} '{entry.Text}' for {company} LeveId={_leveContext.AutomationTarget.LeveId}.");
+                entry.Select();
+                return;
+            }
+
+            foreach (var entry in master.Entries)
+            {
+                if (!BraveLeveCatalog.IsGrandCompanyMenuEntry(entry.Text, gcId))
                     continue;
                 Service.PluginLog.Verbose($"[ZodiacBuddy/LEVE] Selecting Grand Company issuer menu index {entry.Index} '{entry.Text}' for {company} LeveId={_leveContext.AutomationTarget.LeveId}.");
                 entry.Select();
@@ -202,8 +222,7 @@ internal partial class AnimusManager
 
             foreach (var entry in master.Entries)
             {
-                if (!entry.Text.Contains("Grand Company", StringComparison.OrdinalIgnoreCase)
-                    && !entry.Text.Contains("Company Leve", StringComparison.OrdinalIgnoreCase))
+                if (!BraveLeveCatalog.IsGrandCompanyBridgeMenuEntry(entry.Text))
                     continue;
                 Service.PluginLog.Verbose($"[ZodiacBuddy/LEVE] Selecting Grand Company bridge menu index {entry.Index} '{entry.Text}' while looking for {company} LeveId={_leveContext.AutomationTarget.LeveId}.");
                 entry.Select();
@@ -220,7 +239,16 @@ internal partial class AnimusManager
 
         foreach (var entry in master.Entries)
         {
-            if (!entry.Text.Contains("Battlecraft", StringComparison.OrdinalIgnoreCase))
+            if (!BraveLeveCatalog.IsExactBattlecraftMenuEntry(entry.Text))
+                continue;
+            Service.PluginLog.Verbose($"[ZodiacBuddy/LEVE] Selecting exact issuer menu index {entry.Index} '{entry.Text}' for battlecraft leves.");
+            entry.Select();
+            return;
+        }
+
+        foreach (var entry in master.Entries)
+        {
+            if (!BraveLeveCatalog.IsBattlecraftMenuEntry(entry.Text))
                 continue;
             Service.PluginLog.Verbose($"[ZodiacBuddy/LEVE] Selecting issuer menu index {entry.Index} '{entry.Text}' for battlecraft leves.");
             entry.Select();
@@ -231,16 +259,8 @@ internal partial class AnimusManager
         Service.PluginLog.Verbose($"[ZodiacBuddy/LEVE] Battlecraft label was not found; selecting issuer menu fallback index {fallback.Index} '{fallback.Text}'.");
         fallback.Select();
     }
-    private static string GetLeveGrandCompany(string issuer)
-    {
-        if (issuer.Contains("Maelstrom", StringComparison.OrdinalIgnoreCase))
-            return "Maelstrom";
-        if (issuer.Contains("Order of the Twin Adder", StringComparison.OrdinalIgnoreCase))
-            return "Order of the Twin Adder";
-        if (issuer.Contains("Immortal Flames", StringComparison.OrdinalIgnoreCase))
-            return "Immortal Flames";
-        return string.Empty;
-    }
+    private static string GetLeveIssuerName(LeveObjectiveDefinition target)
+        => BraveLeveCatalog.ResolveIssuerName(target);
     private static string GetLeveIssuerName(string issuer)
     {
         var suffix = issuer.IndexOf(" (", StringComparison.Ordinal);

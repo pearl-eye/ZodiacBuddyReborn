@@ -125,7 +125,17 @@ internal partial class AnimusManager
             var master = new AddonMaster.SelectString(selectString);
             if (master.Entries.Length > 0 && EzThrottler.Throttle("ZBR_LeveCollectReward", 700))
             {
-                Service.PluginLog.Verbose($"[ZodiacBuddy/LEVE] Selecting reward menu index 0 '{master.Entries[0].Text}'.");
+                foreach (var entry in master.Entries)
+                {
+                    if (!BraveLeveCatalog.IsRewardMenuEntry(entry.Text))
+                        continue;
+
+                    Service.PluginLog.Verbose($"[ZodiacBuddy/LEVE] Selecting reward menu index {entry.Index} '{entry.Text}'.");
+                    entry.Select();
+                    return;
+                }
+
+                Service.PluginLog.Verbose($"[ZodiacBuddy/LEVE] Selecting reward menu fallback index 0 '{master.Entries[0].Text}'.");
                 master.Entries[0].Select();
             }
             return;

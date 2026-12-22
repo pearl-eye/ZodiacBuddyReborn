@@ -1,6 +1,8 @@
+using System;
 using Dalamud.Game.Command;
 using Dalamud.Game.Text;
 using Dalamud.Game.Text.SeStringHandling;
+using Dalamud.Interface.ManagedFontAtlas;
 using Dalamud.Interface.Windowing;
 using Dalamud.Plugin;
 using ZodiacBuddy.BonusLight;
@@ -27,6 +29,8 @@ public sealed class ZodiacBuddyPlugin : IDalamudPlugin {
     private readonly NovusManager novusManager;
     private readonly BraveManager braveManager;
     private readonly WindowSystem windowSystem;
+    private int appliedTextScale = 100;
+    internal IFontHandle? TextFont { get; private set; }
     internal TargetInfoWindow TargetWindow;
 
     private readonly ConfigWindow configWindow;
@@ -95,12 +99,37 @@ public sealed class ZodiacBuddyPlugin : IDalamudPlugin {
         AutoDutyIpc.Init();
         RSRIPC.Init();
         BossModIPC.Init();
-        Service.Interface.UiBuilder.Draw += this.windowSystem.Draw;
+        UpdateTextFont();
+        Service.Interface.UiBuilder.Draw += DrawWindows;
+    }
+
+    private void DrawWindows() {
+        windowSystem.Draw();
+        // Replace the handle only after all windows have popped the previous font.
+        if (appliedTextScale != Service.Configuration.TextScalePercent)
+            UpdateTextFont();
+    }
+
+    private void UpdateTextFont() {
+        var percent = Math.Clamp(Service.Configuration.TextScalePercent, 100, 150);
+        Service.Configuration.TextScalePercent = percent;
+        appliedTextScale = percent;
+        TextFont?.Dispose();
+        TextFont = null;
+        if (percent == 100)
+            return;
+
+        var ui = Service.Interface.UiBuilder;
+        TextFont = ui.FontAtlas.NewDelegateFontHandle(step => step.OnPreBuild(toolkit => {
+            // Rasterize Chinese glyphs at whole physical pixels, including Dalamud's global scale.
+            var pixels = MathF.Round(ui.DefaultFontSpec.SizePx * percent / 100f * toolkit.Scale);
+            toolkit.AddDalamudDefaultFont(pixels / toolkit.Scale);
+        }));
     }
 
     /// <inheritdoc/>
     public void Dispose() {
-        Service.Interface.UiBuilder.Draw -= this.windowSystem.Draw;
+        Service.Interface.UiBuilder.Draw -= DrawWindows;
         Svc.Framework.Update -= animus.WaitForBetweenAreasAndExecute;
         animus.Dispose();
         Service.CommandManager.RemoveHandler(Command);
@@ -120,6 +149,7 @@ public sealed class ZodiacBuddyPlugin : IDalamudPlugin {
 
         this.novusManager.Dispose();
         this.braveManager.Dispose();
+        TextFont?.Dispose();
         Service.BonusLightManager.Dispose();
         ECommons.ECommonsMain.Dispose();
     }

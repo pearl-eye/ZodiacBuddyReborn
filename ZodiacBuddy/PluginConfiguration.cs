@@ -14,6 +14,9 @@ namespace ZodiacBuddy;
 public class PluginConfiguration : IPluginConfiguration {
     public int Version { get; set; } = 1;
 
+    internal const int DefaultTextScalePercent = 120;
+    public int TextScalePercent { get; set; } = DefaultTextScalePercent;
+
     [JsonProperty("BraveEchoChannel")] public XivChatType ChatType { get; set; } = XivChatType.Echo;
 
     public bool BraveEchoTarget { get; set; } = true;

@@ -1,7 +1,6 @@
 using Dalamud.Bindings.ImGui;
 using Dalamud.Game.ClientState.Conditions;
 using Dalamud.Game.ClientState.Objects.Types;
-using Dalamud.Interface.Windowing;
 using Dalamud.Memory;
 using ECommons;
 using ECommons.DalamudServices;
@@ -25,7 +24,7 @@ using ZodiacBuddy.Systems.Leves;
 
 namespace ZodiacBuddy.Stages.Animus;
 
-internal sealed unsafe class LeveDebugWindow : Window
+internal sealed unsafe class LeveDebugWindow : PluginWindow
 {
     private readonly AnimusAutomationFacade automation;
     private const uint LeveMarkerIconId = 60492;
@@ -33,12 +32,9 @@ internal sealed unsafe class LeveDebugWindow : Window
     private string filter = string.Empty;
     private uint selectedLeveId;
 
-    internal LeveDebugWindow(AnimusAutomationFacade automation) : base("ZodiacBuddy Leve Test Harness")
+    internal LeveDebugWindow(AnimusAutomationFacade automation) : base("ZodiacBuddy 理符任务测试", new(1050, 810), new(600, 400))
     {
         this.automation = automation;
-        Size = new Vector2(900f, 720f);
-        SizeCondition = ImGuiCond.FirstUseEver;
-        RespectCloseHotkey = true;
     }
 
     internal void SelectLeve(uint leveId)
@@ -47,20 +43,20 @@ internal sealed unsafe class LeveDebugWindow : Window
             selectedLeveId = leveId;
     }
 
-    public override void Draw()
+    protected override void DrawContents()
     {
-        ImGui.TextWrapped("Diagnostics for the Animus leve pipeline. Select one of the book leves, travel to its issuer with the existing ZBR leve navigation, then use the live sections below while opening the leve vendor, initiating the leve, and entering combat.");
+        ImGui.TextWrapped("选择文书中的理符任务，前往对应的理符发行人处。接取、开始任务和进入战斗时，可在下方查看实时诊断信息。");
         ImGui.Spacing();
 
         ImGui.SetNextItemWidth(-1f);
-        ImGui.InputTextWithHint("##LeveFilter", "Filter by leve name, issuer, zone, or ID", ref filter, 128);
+        ImGui.InputTextWithHint("##LeveFilter", "按任务名、发行人、区域或编号筛选", ref filter, 128);
         ImGui.Spacing();
 
         var targets = automation.GetDebugLeveTargets()
             .Where(target => MatchesFilter(target, filter))
             .ToArray();
 
-        if (ImGui.BeginChild("LeveList", new Vector2(0f, 210f), true))
+        if (ImGui.BeginChild("LeveList", new Vector2(0f, 7f * ImGui.GetTextLineHeightWithSpacing()), true))
         {
             foreach (var target in targets)
             {
@@ -74,38 +70,38 @@ internal sealed unsafe class LeveDebugWindow : Window
         var selected = automation.GetDebugLeveTargets().FirstOrDefault(target => target.LeveId == selectedLeveId);
         if (selected.LeveId == 0)
         {
-            ImGui.TextDisabled("Select one of the unique Trials of the Braves leves above.");
+            ImGui.TextDisabled("请在上方选择一个文书理符任务。");
             return;
         }
 
-        ImGui.Text($"Selected: {selected.Name} ({selected.LeveId})");
-        ImGui.Text($"Issuer: {selected.Issuer} | Zone: {selected.ZoneName}");
-        ImGui.Text($"Dataset slot from representative book: {selected.LeveSlot}");
-        ImGui.Text($"Execution profile: {LeveExecutionProfiles.GetName(selected.LeveId)}");
+        ImGui.Text($"已选择 {selected.Name}（{selected.LeveId}）");
+        ImGui.Text($"发行人 {selected.Issuer}　区域 {selected.ZoneName}");
+        ImGui.Text($"对应文书中的目标索引　{selected.LeveSlot}");
+        ImGui.Text($"执行方式　{LeveExecutionProfiles.GetName(selected.LeveId)}");
 
-        if (ImGui.Button("Travel to selected issuer"))
+        if (ImGui.Button("前往所选发行人处"))
             automation.StartDebugLeveTravel(selected.LeveId);
         ImGui.SameLine();
-        if (ImGui.Button("Open issuer map marker"))
+        if (ImGui.Button("在地图上标记发行人"))
             Service.GameGui.OpenMapWithMapLink(selected.Position);
         ImGui.SameLine();
-        if (ImGui.Button("Dump diagnostics to log"))
+        if (ImGui.Button("将诊断信息写入日志"))
             DumpDiagnostics(selected);
 
         var automationSnapshot = automation.GetLeveAutomationSnapshot();
         if (LeveExecutionProfiles.TryGet(selected.LeveId, out _))
         {
-            if (ImGui.Button($"Run {LeveExecutionProfiles.GetName(selected.LeveId)} automation test"))
+            if (ImGui.Button($"测试自动执行{LeveExecutionProfiles.GetName(selected.LeveId)}"))
                 automation.StartDebugLeveAutomation(selected.LeveId);
             ImGui.SameLine();
             if (automationSnapshot.State is not (LeveAutomationState.Idle or LeveAutomationState.Complete or LeveAutomationState.Failed)
-                && ImGui.Button("Cancel automation test"))
+                && ImGui.Button("取消自动化测试"))
                 automation.CancelDebugLeveAutomation();
         }
 
         if (automationSnapshot.State != LeveAutomationState.Idle)
         {
-            ImGui.Text($"Automation: {automationSnapshot.State} | LeveId={automationSnapshot.LeveId} | visited markers={automationSnapshot.VisitedMarkers} | target={automationSnapshot.CombatTargetId} | RSR owned={automationSnapshot.RsrOwned}");
+            ImGui.TextWrapped($"执行状态 {automationSnapshot.State.DisplayName()}　理符编号 {automationSnapshot.LeveId}　已检查标记 {automationSnapshot.VisitedMarkers}　目标 {automationSnapshot.CombatTargetId}　控制 RSR {automationSnapshot.RsrOwned}");
             ImGui.TextWrapped(automationSnapshot.Status);
         }
 
@@ -124,50 +120,50 @@ internal sealed unsafe class LeveDebugWindow : Window
 
     private static void DrawRunState(LeveObjectiveDefinition selected)
     {
-        if (!ImGui.CollapsingHeader("Player / leve state", ImGuiTreeNodeFlags.DefaultOpen))
+        if (!ImGui.CollapsingHeader("角色与理符状态", ImGuiTreeNodeFlags.DefaultOpen))
             return;
 
         var player = Player.Object;
-        ImGui.Text($"Territory: {Svc.ClientState.TerritoryType} | BoundByDuty: {Svc.Condition[ConditionFlag.BoundByDuty]} | Nav ready: {VNavmesh.Nav.IsReady()} | Pathing: {VNavmesh.Path.IsRunning()}");
+        ImGui.TextWrapped($"区域 {Svc.ClientState.TerritoryType}　任务中 {Svc.Condition[ConditionFlag.BoundByDuty]}　导航就绪 {VNavmesh.Nav.IsReady()}　寻路中 {VNavmesh.Path.IsRunning()}");
         if (player != null)
-            ImGui.Text($"Player: ({player.Position.X:F1}, {player.Position.Y:F1}, {player.Position.Z:F1}) | Selected issuer marker territory: {selected.Position.TerritoryType.RowId}");
+            ImGui.TextWrapped($"角色坐标（{player.Position.X:F1}, {player.Position.Y:F1}, {player.Position.Z:F1}）　所选发行人的标记区域 {selected.Position.TerritoryType.RowId}");
 
         var questManager = QuestManager.Instance();
         if (questManager != null)
-            ImGui.Text($"Leve allowances: {questManager->NumLeveAllowances}");
+            ImGui.Text($"剩余理符限额　{questManager->NumLeveAllowances}");
     }
 
     private static void DrawBookState(LeveObjectiveDefinition selected)
     {
-        if (!ImGui.CollapsingHeader("RelicNote book state", ImGuiTreeNodeFlags.DefaultOpen))
+        if (!ImGui.CollapsingHeader("黄道文书状态", ImGuiTreeNodeFlags.DefaultOpen))
             return;
 
         var relicNote = GameRelicNote.Instance();
         if (relicNote == null)
         {
-            ImGui.TextDisabled("RelicNote unavailable.");
+            ImGui.TextDisabled("无法读取黄道文书。");
             return;
         }
 
-        ImGui.Text($"Current RelicNoteId: {relicNote->RelicNoteId}");
+        ImGui.Text($"当前文书编号　{relicNote->RelicNoteId}");
         if (!BraveBook.TryGetLeveTarget(relicNote->RelicNoteId, selected.LeveId, out var currentBookTarget))
         {
-            ImGui.TextDisabled("Selected leve is not part of the currently loaded book.");
+            ImGui.TextDisabled("当前文书不包含所选理符任务。");
             return;
         }
 
-        ImGui.Text($"Current-book slot: {currentBookTarget.LeveSlot} | Book credit: {relicNote->IsLeveComplete(currentBookTarget.LeveSlot)}");
+        ImGui.TextWrapped($"当前文书目标索引 {currentBookTarget.LeveSlot}　已计入文书 {relicNote->IsLeveComplete(currentBookTarget.LeveSlot)}");
     }
 
     private static void DrawAcceptedLeves(LeveObjectiveDefinition selected)
     {
-        if (!ImGui.CollapsingHeader("Accepted levequests", ImGuiTreeNodeFlags.DefaultOpen))
+        if (!ImGui.CollapsingHeader("已接取的理符任务", ImGuiTreeNodeFlags.DefaultOpen))
             return;
 
         var questManager = QuestManager.Instance();
         if (questManager == null)
         {
-            ImGui.TextDisabled("QuestManager unavailable.");
+            ImGui.TextDisabled("无法读取任务管理器。");
             return;
         }
 
@@ -179,17 +175,17 @@ internal sealed unsafe class LeveDebugWindow : Window
                 continue;
 
             any = true;
-            var marker = leve.LeveId == selected.LeveId ? "  <selected>" : string.Empty;
-            ImGui.Text($"LeveId={leve.LeveId} sequence={leve.Sequence} flags={leve.Flags} clearClass={leve.ClearClass}{marker}");
+            var marker = leve.LeveId == selected.LeveId ? "  <已选择>" : string.Empty;
+            ImGui.TextWrapped($"理符编号 {leve.LeveId}　进度 {leve.Sequence}　标记 {leve.Flags}　完成职业 {leve.ClearClass}{marker}");
         }
 
         if (!any)
-            ImGui.TextDisabled("No accepted levequests reported.");
+            ImGui.TextDisabled("没有已接取的理符任务。");
     }
 
     private static void DrawIssuerObjects(LeveObjectiveDefinition selected)
     {
-        if (!ImGui.CollapsingHeader("Issuer objects", ImGuiTreeNodeFlags.DefaultOpen))
+        if (!ImGui.CollapsingHeader("理符发行人", ImGuiTreeNodeFlags.DefaultOpen))
             return;
 
         var issuerName = BraveLeveCatalog.ResolveIssuerName(selected);
@@ -205,21 +201,21 @@ internal sealed unsafe class LeveDebugWindow : Window
             found = true;
             var baseId = obj.Address == nint.Zero ? 0u : ((FFXIVGameObject*)obj.Address)->BaseId;
             var distance = player == null ? -1f : Vector3.Distance(player.Position, obj.Position);
-            ImGui.Text($"{obj.Name.TextValue}: gameObjectId={obj.GameObjectId} entityId={obj.EntityId} baseId={baseId} targetable={obj.IsTargetable} distance={distance:F1} position=({obj.Position.X:F1}, {obj.Position.Y:F1}, {obj.Position.Z:F1})");
+            ImGui.TextWrapped($"{obj.Name.TextValue}　对象 {obj.GameObjectId}　实体 {obj.EntityId}　基础编号 {baseId}　可选中 {obj.IsTargetable}　距离 {distance:F1}　坐标（{obj.Position.X:F1}, {obj.Position.Y:F1}, {obj.Position.Z:F1}）");
         }
 
         if (!found)
-            ImGui.TextDisabled($"No loaded object named '{issuerName}' (baseId={selected.IssuerBaseId}).");
+            ImGui.TextDisabled($"未找到“{issuerName}”（基础编号 {selected.IssuerBaseId}）。");
     }
 
     private static void DrawVendorMenu()
     {
-        if (!ImGui.CollapsingHeader("Leve issuer menu (SelectString)", ImGuiTreeNodeFlags.DefaultOpen))
+        if (!ImGui.CollapsingHeader("理符发行人菜单（SelectString）", ImGuiTreeNodeFlags.DefaultOpen))
             return;
 
         if (!GenericHelpers.TryGetAddonByName<AtkUnitBase>("SelectString", out var addon) || addon == null || !GenericHelpers.IsAddonReady(addon))
         {
-            ImGui.TextDisabled("SelectString addon is not open.");
+            ImGui.TextDisabled("尚未打开选项菜单（SelectString）。");
             return;
         }
 
@@ -231,17 +227,17 @@ internal sealed unsafe class LeveDebugWindow : Window
 
     private static void DrawVendorOfferings(LeveObjectiveDefinition selected)
     {
-        if (!ImGui.CollapsingHeader("GuildLeve vendor offerings", ImGuiTreeNodeFlags.DefaultOpen))
+        if (!ImGui.CollapsingHeader("可接取的理符任务（GuildLeve）", ImGuiTreeNodeFlags.DefaultOpen))
             return;
 
         if (!GenericHelpers.TryGetAddonByName<AtkUnitBase>("GuildLeve", out var addon) || addon == null || !GenericHelpers.IsAddonReady(addon))
         {
-            ImGui.TextDisabled("GuildLeve addon is not open.");
+            ImGui.TextDisabled("尚未打开理符任务窗口（GuildLeve）。");
             return;
         }
 
         var count = addon->AtkValues[25].UInt;
-        ImGui.Text($"Visible offerings: {count}");
+        ImGui.Text($"当前可见任务数　{count}");
         for (var i = 0; i < count; i++)
         {
             var nameValue = addon->AtkValues[626 + i * 2];
@@ -254,52 +250,52 @@ internal sealed unsafe class LeveDebugWindow : Window
                 ? MemoryHelper.ReadSeStringNullTerminated((nint)levelValue.String.Value).GetText()
                 : string.Empty;
             var leveId = ResolveLeveId(name);
-            var marker = leveId == selected.LeveId ? "  <selected>" : string.Empty;
-            ImGui.Text($"[{i}] LeveId={leveId} level='{level}' name='{name}'{marker}");
+            var marker = leveId == selected.LeveId ? "  <已选择>" : string.Empty;
+            ImGui.Text($"[{i}] 理符编号 {leveId}　等级 {level}　名称 {name}{marker}");
         }
     }
 
     private static void DrawJournalState()
     {
-        if (!ImGui.CollapsingHeader("JournalDetail"))
+        if (!ImGui.CollapsingHeader("任务详情（JournalDetail）"))
             return;
 
         if (!GenericHelpers.TryGetAddonByName<AtkUnitBase>("JournalDetail", out var addon) || addon == null || !GenericHelpers.IsAddonReady(addon))
         {
-            ImGui.TextDisabled("JournalDetail addon is not open.");
+            ImGui.TextDisabled("尚未打开任务详情（JournalDetail）。");
             return;
         }
 
         var master = new AddonMaster.JournalDetail(addon);
-        ImGui.Text($"Can initiate: {master.CanInitiate}");
+        ImGui.Text($"可以开始任务　{master.CanInitiate}");
     }
 
     private static void DrawYesNoState()
     {
-        if (!ImGui.CollapsingHeader("SelectYesno"))
+        if (!ImGui.CollapsingHeader("确认窗口（SelectYesno）"))
             return;
 
         if (!GenericHelpers.TryGetAddonByName<AtkUnitBase>("SelectYesno", out var addon) || addon == null || !GenericHelpers.IsAddonReady(addon))
         {
-            ImGui.TextDisabled("SelectYesno addon is not open.");
+            ImGui.TextDisabled("尚未打开确认窗口（SelectYesno）。");
             return;
         }
 
         var master = new AddonMaster.SelectYesno(addon);
-        ImGui.TextWrapped($"Prompt: {master.Text}");
-        ImGui.Text($"Visible buttons: {master.ButtonsVisible}");
+        ImGui.TextWrapped($"提示内容　{master.Text}");
+        ImGui.Text($"可见按钮　{master.ButtonsVisible}");
     }
 
     private static void DrawLeveMarkers(LeveObjectiveDefinition selected)
     {
-        if (!ImGui.CollapsingHeader("Leve map markers (60492)"))
+        if (!ImGui.CollapsingHeader("理符地图标记（60492）"))
             return;
 
         var hud = AgentHUD.Instance();
         var player = Player.Object;
         if (hud == null)
         {
-            ImGui.TextDisabled("AgentHUD unavailable.");
+            ImGui.TextDisabled("无法读取 AgentHUD。");
             return;
         }
 
@@ -314,17 +310,17 @@ internal sealed unsafe class LeveDebugWindow : Window
             var distance = player == null
                 ? -1f
                 : Vector3.Distance(player.Position, new Vector3(marker.Position.X, marker.Position.Y, marker.Position.Z));
-            var exact = tooltip.Equals(selected.Name, StringComparison.OrdinalIgnoreCase) ? "  <selected-name>" : string.Empty;
-            ImGui.Text($"tooltip='{tooltip}' radius={marker.Radius:F1} distance={distance:F1} position=({marker.Position.X:F1}, {marker.Position.Y:F1}, {marker.Position.Z:F1}){exact}");
+            var exact = tooltip.Equals(selected.Name, StringComparison.OrdinalIgnoreCase) ? "  <名称匹配>" : string.Empty;
+            ImGui.TextWrapped($"提示 {tooltip}　半径 {marker.Radius:F1}　距离 {distance:F1}　坐标（{marker.Position.X:F1}, {marker.Position.Y:F1}, {marker.Position.Z:F1}）{exact}");
         }
 
         if (!found)
-            ImGui.TextDisabled("No leve markers are currently exposed by AgentHUD.");
+            ImGui.TextDisabled("AgentHUD 当前没有理符任务标记。");
     }
 
     private static void DrawLeveEnemies(LeveObjectiveDefinition selected)
     {
-        if (!ImGui.CollapsingHeader("Leve objective / profile actors"))
+        if (!ImGui.CollapsingHeader("理符任务目标与相关对象"))
             return;
 
         var player = Player.Object;
@@ -334,11 +330,11 @@ internal sealed unsafe class LeveDebugWindow : Window
         if (activeDirector != null)
         {
             var directorEventId = activeDirector->Info.EventId;
-            ImGui.Text($"Active director: leveId={activeDirector->ContentId} eventId=0x{directorEventId.Id:X8} entry={directorEventId.EntryId} content=0x{(ushort)directorEventId.ContentId:X4} selected={activeDirector->ContentId == selected.LeveId}");
+            ImGui.TextWrapped($"当前任务　理符编号 {activeDirector->ContentId}　事件 0x{directorEventId.Id:X8}　条目 {directorEventId.EntryId}　内容 0x{(ushort)directorEventId.ContentId:X4}　已选择 {activeDirector->ContentId == selected.LeveId}");
         }
         else
         {
-            ImGui.TextDisabled("No active DirectorTodo director.");
+            ImGui.TextDisabled("当前没有活动的 DirectorTodo。");
         }
 
         var found = false;
@@ -356,7 +352,7 @@ internal sealed unsafe class LeveDebugWindow : Window
                 var distance = player == null ? -1f : Vector3.Distance(player.Position, npc.Position);
                 var npcEventId = npc.Address == nint.Zero ? default : ((FFXIVGameObject*)npc.Address)->EventId;
                 var npcOwnedByActiveDirector = activeDirector != null && npc.Address != nint.Zero && (npcEventId == activeDirector->Info.EventId || ((FFXIVGameObject*)npc.Address)->EventHandler == (FFXIVClientStructs.FFXIV.Client.Game.Event.EventHandler*)activeDirector);
-                ImGui.Text($"{npc.Name.TextValue}: id={npc.GameObjectId} baseId={npc.BaseId} nameId={npc.NameId} icon={icon} eventId=0x{npcEventId.Id:X8} entry={npcEventId.EntryId} eventContent=0x{(ushort)npcEventId.ContentId:X4} activeDirector={npcOwnedByActiveDirector} hp={npc.CurrentHp}/{npc.MaxHp} targetable={npc.IsTargetable} dead={npc.IsDead} hostile={FateTargeting.IsHostileEnemy(npc)} kind={npc.BattleNpcKind} distance={distance:F1} targetObjectId={npc.TargetObjectId}{(expectedName ? "  <profile>" : string.Empty)}");
+                ImGui.TextWrapped($"{npc.Name.TextValue}: 编号={npc.GameObjectId} 基础编号={npc.BaseId} 名称编号={npc.NameId} 图标={icon} 事件编号=0x{npcEventId.Id:X8} 条目={npcEventId.EntryId} 事件内容=0x{(ushort)npcEventId.ContentId:X4} 属于当前任务={npcOwnedByActiveDirector} 生命值={npc.CurrentHp}/{npc.MaxHp} 可选中={npc.IsTargetable} 死亡={npc.IsDead} 敌对={FateTargeting.IsHostileEnemy(npc)} 类型={npc.BattleNpcKind} 距离={distance:F1} 目标编号={npc.TargetObjectId}{(expectedName ? "  <配置匹配>" : string.Empty)}");
                 continue;
             }
 
@@ -366,11 +362,11 @@ internal sealed unsafe class LeveDebugWindow : Window
             var objectDistance = player == null ? -1f : Vector3.Distance(player.Position, obj.Position);
             var objectEventId = obj.Address == nint.Zero ? default : ((FFXIVGameObject*)obj.Address)->EventId;
             var objectOwnedByActiveDirector = activeDirector != null && obj.Address != nint.Zero && (objectEventId == activeDirector->Info.EventId || ((FFXIVGameObject*)obj.Address)->EventHandler == (FFXIVClientStructs.FFXIV.Client.Game.Event.EventHandler*)activeDirector);
-            ImGui.Text($"{obj.Name.TextValue}: kind={obj.ObjectKind} id={obj.GameObjectId} eventId=0x{objectEventId.Id:X8} entry={objectEventId.EntryId} eventContent=0x{(ushort)objectEventId.ContentId:X4} activeDirector={objectOwnedByActiveDirector} targetable={obj.IsTargetable} distance={objectDistance:F1} position=({obj.Position.X:F1}, {obj.Position.Y:F1}, {obj.Position.Z:F1})  <profile>");
+            ImGui.TextWrapped($"{obj.Name.TextValue}: 类型={obj.ObjectKind} 编号={obj.GameObjectId} 事件编号=0x{objectEventId.Id:X8} 条目={objectEventId.EntryId} 事件内容=0x{(ushort)objectEventId.ContentId:X4} 属于当前任务={objectOwnedByActiveDirector} 可选中={obj.IsTargetable} 距离={objectDistance:F1} 位置=({obj.Position.X:F1}, {obj.Position.Y:F1}, {obj.Position.Z:F1})  <配置匹配>");
         }
 
         if (!found)
-            ImGui.TextDisabled("No director-linked, 71244-tagged, or profile-named actors are currently loaded.");
+            ImGui.TextDisabled("未发现关联任务、带有 71244 标记或名称匹配的对象。");
     }
 
     private void DumpDiagnostics(LeveObjectiveDefinition selected)

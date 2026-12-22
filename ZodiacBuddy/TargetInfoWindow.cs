@@ -1,17 +1,17 @@
 using Dalamud.Bindings.ImGui;
-using Dalamud.Interface.Windowing;
+using Dalamud.Interface.Colors;
 using System.Numerics;
 using ZodiacBuddy.Stages.Animus;
 using ZodiacBuddy.Systems.Leves;
 
 namespace ZodiacBuddy;
 
-internal sealed class TargetInfoWindow : Window
+internal sealed class TargetInfoWindow : PluginWindow
 {
     private const byte MonsterObjectiveRequiredProgress = 3;
     private readonly AnimusAutomationFacade automation;
 
-    internal TargetInfoWindow(AnimusAutomationFacade automation) : base("ZodiacBuddy Target Info", ImGuiWindowFlags.AlwaysAutoResize)
+    internal TargetInfoWindow(AnimusAutomationFacade automation) : base("ZodiacBuddy 目标追踪", new(480, 330), new(360, 220))
     {
         this.automation = automation;
         IsOpen = Service.Configuration.TargetInfoWindowWasOpen;
@@ -35,73 +35,72 @@ internal sealed class TargetInfoWindow : Window
         Service.Configuration.Save();
     }
 
-    public override void Draw()
+    protected override void DrawContents()
     {
         var atmaEnabled = Service.Configuration.IsAtmaManagerEnabled;
-        if (ImGui.Checkbox("Enable Atma Manager", ref atmaEnabled))
+        if (ImGui.Checkbox("启用黄道文书助手", ref atmaEnabled))
         {
             Service.Configuration.IsAtmaManagerEnabled = atmaEnabled;
             Service.Configuration.Save();
         }
 
-        ImGui.Separator();
-
         var bookAutomation = automation.GetBookAutomationSnapshot();
         var enemyAutomation = automation.GetEnemyAutomationSnapshot();
         var leveAutomation = automation.GetLeveAutomationSnapshot();
-        if (bookAutomation.State == BookAutomationState.Running)
+        var running = bookAutomation.State == BookAutomationState.Running;
+        var buttonSize = new Vector2(-1f, ImGui.GetFrameHeight() * 1.25f);
+        if (ImGui.Button(running ? "停止执行文书" : "自动执行文书", buttonSize))
         {
-            if (ImGui.Button("Stop Book"))
+            if (running)
                 automation.CancelBookAutomation();
-        }
-        else
-        {
-            if (ImGui.Button("Start Book"))
+            else
                 automation.StartBookAutomation();
         }
 
+        ImGui.Spacing();
         if (bookAutomation.State != BookAutomationState.Idle)
         {
             DrawBookAutomationSummary(bookAutomation, enemyAutomation);
             return;
         }
 
-        ImGui.Separator();
+        DrawSection("当前目标");
 
         if (IsLeveAutomationActive(leveAutomation.State))
         {
             var leveLabel = !string.IsNullOrWhiteSpace(leveAutomation.TargetName)
                 ? leveAutomation.TargetName
-                : $"LeveId={leveAutomation.LeveId}";
-            ImGui.Text($"Objective: Leve - {leveLabel}");
+                : $"理符编号 {leveAutomation.LeveId}";
+            ImGui.TextWrapped($"理符任务 - {leveLabel}");
             if (!string.IsNullOrWhiteSpace(leveAutomation.Status))
-                ImGui.TextWrapped($"Activity: {leveAutomation.Status}");
+                ImGui.TextWrapped($"当前操作　{leveAutomation.Status}");
             return;
         }
 
         if (enemyAutomation.State == EnemyAutomationState.Idle || string.IsNullOrWhiteSpace(enemyAutomation.TargetName))
         {
-            ImGui.Text("No objective selected.");
+            ImGui.TextWrapped("尚未选择目标。点击黄道文书中的目标即可开始追踪。");
             return;
         }
 
-        ImGui.Text($"Objective: Enemy - {enemyAutomation.TargetName}");
+        ImGui.TextWrapped($"讨伐 - {enemyAutomation.TargetName}");
         DrawMonsterProgress(enemyAutomation);
         DrawNavigationStatus(enemyAutomation.NavigationState);
     }
 
     private static void DrawBookAutomationSummary(BookAutomationSnapshot bookAutomation, EnemyAutomationSnapshot enemyAutomation)
     {
-        var overallProgress = bookAutomation.TotalObjectives > 0
-            ? $"{bookAutomation.CompletedObjectives} / {bookAutomation.TotalObjectives}"
-            : "Unknown";
-
-        ImGui.Text(bookAutomation.BookName);
-        ImGui.Text($"Overall: {overallProgress}");
+        DrawSection(bookAutomation.BookName);
+        if (bookAutomation.TotalObjectives > 0)
+        {
+            var progress = (float)bookAutomation.CompletedObjectives / bookAutomation.TotalObjectives;
+            ImGui.ProgressBar(progress, new Vector2(-1f, ImGui.GetFrameHeight()),
+                $"总进度　{bookAutomation.CompletedObjectives} / {bookAutomation.TotalObjectives}");
+        }
 
         if (!string.IsNullOrWhiteSpace(bookAutomation.CurrentObjective))
         {
-            ImGui.Text($"Objective: {FormatBookObjective(bookAutomation.CurrentObjective)}");
+            ImGui.TextWrapped($"当前目标　{bookAutomation.CurrentObjective}");
 
             if (bookAutomation.CurrentObjectiveKind == BookObjectiveKind.Enemy)
             {
@@ -110,12 +109,12 @@ internal sealed class TargetInfoWindow : Window
             }
             else if (bookAutomation.State == BookAutomationState.Running && !string.IsNullOrWhiteSpace(bookAutomation.Status))
             {
-                ImGui.TextWrapped($"Activity: {bookAutomation.Status}");
+                ImGui.TextWrapped($"当前操作　{bookAutomation.Status}");
             }
         }
         else if (!string.IsNullOrWhiteSpace(bookAutomation.Status))
         {
-            ImGui.TextWrapped($"Status: {bookAutomation.Status}");
+            ImGui.TextWrapped($"状态　{bookAutomation.Status}");
         }
     }
 
@@ -125,11 +124,11 @@ internal sealed class TargetInfoWindow : Window
             return;
 
         var complete = bookProgress >= MonsterObjectiveRequiredProgress;
-        var bookColor = complete ? new Vector4(0f, 1f, 0f, 1f) : new Vector4(1f, 1f, 1f, 1f);
-        ImGui.TextColored(bookColor, complete ? "Progress: Complete" : $"Progress: {bookProgress} / {MonsterObjectiveRequiredProgress}");
+        var bookColor = complete ? ImGuiColors.HealerGreen : ImGui.GetStyle().Colors[(int)ImGuiCol.Text];
+        ImGui.TextColored(bookColor, complete ? "讨伐进度　已完成" : $"讨伐进度　{bookProgress} / {MonsterObjectiveRequiredProgress}");
 
         if (enemyAutomation.PendingCredits > 0 && enemyAutomation.WaitingForBookCredit)
-            ImGui.Text($"Waiting for book credit: {enemyAutomation.PendingCredits}");
+            ImGui.Text($"等待文书记录的击杀数　{enemyAutomation.PendingCredits}");
     }
 
     private static bool IsLeveAutomationActive(LeveAutomationState state)
@@ -138,26 +137,17 @@ internal sealed class TargetInfoWindow : Window
             or LeveAutomationState.Unavailable
             or LeveAutomationState.Failed);
 
-    private static string FormatBookObjective(string objective)
-    {
-        var separator = objective.IndexOf(':');
-        if (separator <= 0 || separator >= objective.Length - 1)
-            return objective;
-
-        return $"{objective[..separator]} - {objective[(separator + 1)..].TrimStart()}";
-    }
-
     private static void DrawNavigationStatus(EnemyNavigationDisplayState navigationState)
     {
         var (status, color) = navigationState switch
         {
-            EnemyNavigationDisplayState.NavmeshNotReady => ("Navmesh Not Ready", new Vector4(1f, 0f, 0f, 1f)),
-            EnemyNavigationDisplayState.GeneratingPath => ("Generating Path...", new Vector4(1f, 1f, 0f, 1f)),
-            EnemyNavigationDisplayState.Pathing => ("Pathing", new Vector4(0f, 1f, 0f, 1f)),
+            EnemyNavigationDisplayState.NavmeshNotReady => ("导航网格尚未就绪", ImGuiColors.DalamudRed),
+            EnemyNavigationDisplayState.GeneratingPath => ("正在生成路线…", ImGuiColors.DalamudYellow),
+            EnemyNavigationDisplayState.Pathing => ("正在移动", ImGuiColors.HealerGreen),
             _ => (null, default(Vector4)),
         };
 
         if (status != null)
-            ImGui.TextColored(color, $"Navigation: {status}");
+            ImGui.TextColored(color, $"导航　{status}");
     }
 }

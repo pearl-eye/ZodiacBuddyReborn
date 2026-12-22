@@ -1,5 +1,4 @@
 using Dalamud.Bindings.ImGui;
-using Dalamud.Interface.Windowing;
 using System;
 using System.Linq;
 using System.Numerics;
@@ -9,7 +8,7 @@ using ZodiacBuddy.Systems.Fates;
 
 namespace ZodiacBuddy.Stages.Animus;
 
-internal sealed class FateGrinderWindow : Window
+internal sealed class FateGrinderWindow : PluginWindow
 {
     private readonly AnimusAutomationFacade automation;
     private readonly FateGrinderMultiPullWindow multiPullWindow;
@@ -17,16 +16,13 @@ internal sealed class FateGrinderWindow : Window
     private bool rsrRestoreConflict;
     private string rsrPresetMessage = string.Empty;
 
-    internal FateGrinderWindow(AnimusAutomationFacade automation, FateGrinderMultiPullWindow multiPullWindow) : base("ZodiacBuddy FATE Grinder")
+    internal FateGrinderWindow(AnimusAutomationFacade automation, FateGrinderMultiPullWindow multiPullWindow) : base("ZodiacBuddy 危命任务连刷", new(920, 740), new(580, 420))
     {
         this.automation = automation;
         this.multiPullWindow = multiPullWindow;
-        Size = new Vector2(720f, 620f);
-        SizeCondition = ImGuiCond.FirstUseEver;
-        RespectCloseHotkey = true;
     }
 
-    public override void Draw()
+    protected override void DrawContents()
     {
         var grinder = automation.GetFateGrindingSnapshot();
         var executor = automation.GetFateDebugSnapshot();
@@ -47,76 +43,76 @@ internal sealed class FateGrinderWindow : Window
 
     private void DrawControls(FateGrindingSnapshot grinder, FateAutomationSnapshot executor, bool generalActive)
     {
-        var state = grinder.Active ? grinder.Mode.ToString() : "Inactive";
-        ImGui.Text($"Territory: {Service.ClientState.TerritoryType}   Grinder: {state}   Attempts: {grinder.FillerAttempts}");
+        var state = grinder.Active ? grinder.Mode.DisplayName() : "未开启";
+        ImGui.Text($"区域 {Service.ClientState.TerritoryType}　连刷模式 {state}　尝试次数 {grinder.FillerAttempts}");
 
         if (grinder.ActiveFillerFateId != 0)
-            ImGui.Text($"Current: {FateMetadata.GetName(grinder.ActiveFillerFateId)} [{grinder.ActiveFillerFateId}]");
+            ImGui.Text($"当前任务　{FateMetadata.GetName(grinder.ActiveFillerFateId)} [{grinder.ActiveFillerFateId}]");
 
         if (!string.IsNullOrWhiteSpace(grinder.Status))
-            ImGui.TextDisabled($"Status: {grinder.Status}");
+            ImGui.TextWrapped($"状态　{grinder.Status}");
 
         if (grinder.LastResult.Kind != FateExecutionResultKind.None)
-            ImGui.TextDisabled($"Last: {grinder.LastResult.Kind} - {grinder.LastResult.Status}");
+            ImGui.TextWrapped($"上次结果　{grinder.LastResult.Kind.DisplayName()} - {grinder.LastResult.Status}");
 
         ImGui.Spacing();
         if (generalActive)
         {
-            if (ImGui.Button("Stop Grinder"))
+            if (ImGui.Button("停止连刷"))
                 automation.StopGeneralFateGrinding();
         }
         else if (!grinder.Active && IsExecutorTerminal(executor.State))
         {
-            if (ImGui.Button("Start Grinder"))
+            if (ImGui.Button("开始连刷"))
                 automation.StartGeneralFateGrinding();
             ImGui.SameLine();
-            ImGui.TextDisabled("Current territory");
+            ImGui.TextDisabled("仅当前区域");
         }
         else if (grinder.Active)
         {
-            ImGui.TextDisabled("Another FATE mode is active.");
+            ImGui.TextDisabled("其他危命任务模式正在运行。");
         }
         else
         {
-            ImGui.TextDisabled("FATE executor is busy.");
+            ImGui.TextDisabled("正在执行危命任务。");
         }
     }
 
     private static void DrawSelectionPolicy()
     {
-        if (!ImGui.CollapsingHeader("Selection", ImGuiTreeNodeFlags.DefaultOpen))
+        if (!ImGui.CollapsingHeader("任务筛选", ImGuiTreeNodeFlags.DefaultOpen))
             return;
 
         var config = Service.Configuration.FateGrinder;
 
         var minimumRemaining = config.MinimumTimeRemainingSeconds;
-        ImGui.SetNextItemWidth(110f);
-        if (ImGui.InputInt("Min remaining (s)", ref minimumRemaining, 15, 60))
+        ImGui.SetNextItemWidth(8f * ImGui.GetFontSize());
+        if (ImGui.InputInt("最短剩余时间（秒）", ref minimumRemaining, 15, 60))
         {
             config.MinimumTimeRemainingSeconds = Math.Clamp(minimumRemaining, 0, FateGrinderConfiguration.MaximumConfigurableTimeRemainingSeconds);
             Service.Configuration.Save();
         }
         ImGui.SameLine();
-        ImGui.TextDisabled($"0 = off | default {FateGrinderConfiguration.RecommendedMinimumTimeRemainingSeconds}");
+        ImGui.TextDisabled($"设为 0 可关闭，默认 {FateGrinderConfiguration.RecommendedMinimumTimeRemainingSeconds}");
 
         var maximumProgress = config.MaximumProgressPercent;
-        ImGui.SetNextItemWidth(110f);
-        if (ImGui.InputInt("Max progress (%)", ref maximumProgress, 1, 5))
+        ImGui.SetNextItemWidth(8f * ImGui.GetFontSize());
+        if (ImGui.InputInt("进度上限（%）", ref maximumProgress, 1, 5))
         {
             config.MaximumProgressPercent = Math.Clamp(maximumProgress, 0, 100);
             Service.Configuration.Save();
         }
         ImGui.SameLine();
-        ImGui.TextDisabled($"100 = off | default {FateGrinderConfiguration.RecommendedMaximumProgressPercent}");
+        ImGui.TextDisabled($"设为 100 可关闭，默认 {FateGrinderConfiguration.RecommendedMaximumProgressPercent}");
 
         var preferBonus = config.PreferBonusFates;
-        if (ImGui.Checkbox("Prefer bonus FATEs", ref preferBonus))
+        if (ImGui.Checkbox("优先选择有加成的危命任务", ref preferBonus))
         {
             config.PreferBonusFates = preferBonus;
             Service.Configuration.Save();
         }
 
-        if (ImGui.Button("Reset Selection"))
+        if (ImGui.Button("重置筛选条件"))
         {
             config.ResetRecommendedSelectionDefaults();
             Service.Configuration.Save();
@@ -125,21 +121,21 @@ internal sealed class FateGrinderWindow : Window
 
     private static void DrawTravelPolicy()
     {
-        if (!ImGui.CollapsingHeader("Travel", ImGuiTreeNodeFlags.DefaultOpen))
+        if (!ImGui.CollapsingHeader("移动方式", ImGuiTreeNodeFlags.DefaultOpen))
             return;
 
         var config = Service.Configuration.FateGrinder;
         var useTeleports = config.UseTeleportsWhenBeneficial;
-        if (ImGui.Checkbox("Use beneficial aetheryte teleports", ref useTeleports))
+        if (ImGui.Checkbox("传送可节省时间时使用以太之光", ref useTeleports))
         {
             config.UseTeleportsWhenBeneficial = useTeleports;
             Service.Configuration.Save();
         }
 
         if (Service.Configuration.DisableTeleport)
-            ImGui.TextDisabled("Disabled by global Disable Teleport.");
+            ImGui.TextDisabled("已在常规设置中禁用传送。");
 
-        if (ImGui.Button("Reset Travel"))
+        if (ImGui.Button("重置移动设置"))
         {
             config.ResetRecommendedTravelDefaults();
             Service.Configuration.Save();
@@ -148,20 +144,20 @@ internal sealed class FateGrinderWindow : Window
 
     private void DrawCombatPolicy(bool generalActive)
     {
-        if (!ImGui.CollapsingHeader("Experimental Combat", ImGuiTreeNodeFlags.DefaultOpen))
+        if (!ImGui.CollapsingHeader("实验性战斗功能", ImGuiTreeNodeFlags.DefaultOpen))
             return;
 
         var config = Service.Configuration.FateGrinder;
         var experimental = config.ExperimentalCombat;
-        if (ImGui.Checkbox("Enable experimental grinder combat", ref experimental))
+        if (ImGui.Checkbox("启用实验性连刷战斗模式", ref experimental))
         {
             config.ExperimentalCombat = experimental;
             Service.Configuration.Save();
         }
-        ImGui.TextDisabled("Generic: Nearest | Boss: HighMaxHP | Special/profile FATEs: legacy");
+        ImGui.TextWrapped("普通敌人优先最近目标，首领优先最大生命值最高的目标，特殊任务沿用原战斗方式。");
 
         var multiPull = config.MultiPullEnabled;
-        if (ImGui.Checkbox("Job-aware multi-pull", ref multiPull))
+        if (ImGui.Checkbox("按职业设置拉怪数量", ref multiPull))
         {
             config.MultiPullEnabled = multiPull;
             Service.Configuration.Save();
@@ -170,40 +166,37 @@ internal sealed class FateGrinderWindow : Window
         var classJobId = Player.Object?.ClassJob.RowId ?? 0;
         var packSize = FateGrinderMultiPullProfiles.GetPackSize(config, classJobId);
         ImGui.SameLine();
-        ImGui.TextDisabled($"{FateGrinderMultiPullProfiles.GetAbbreviation(classJobId)} • Pack {packSize} • Radius {config.EffectiveMultiPullRadius:F0}y");
-        if (ImGui.Button("Configure Jobs..."))
+        ImGui.TextDisabled($"{FateGrinderMultiPullProfiles.GetAbbreviation(classJobId)}　拉怪数量 {packSize}　半径 {config.EffectiveMultiPullRadius:F0} 米");
+        if (ImGui.Button("职业设置…"))
             multiPullWindow.IsOpen = true;
 
         ImGui.Spacing();
-        ImGui.Text("RSR Preset");
-        ImGui.TextDisabled(
-            $"ZBR: Hostile={FateGrinderRsrPresetManager.DesiredHostileType} | " +
-            $"Ignore non-FATE={OnOff(FateGrinderRsrPresetManager.DesiredIgnoreNonFateInFate)} | " +
-            $"Forlorn={OnOff(FateGrinderRsrPresetManager.DesiredForlornPriority)}");
+        ImGui.Text("RSR 预设");
+        ImGui.TextWrapped($"ZBR 预设　{FateGrinderRsrPresetManager.Format(FateGrinderRsrPresetManager.DesiredSettings)}");
 
         if (FateGrinderRsrPresetManager.TryReadCurrent(out var current, out var readError))
-            ImGui.Text($"Current: {FateGrinderRsrPresetManager.Format(current)}");
+            ImGui.TextWrapped($"当前设置　{FateGrinderRsrPresetManager.Format(current)}");
         else
-            ImGui.TextDisabled($"Current: unavailable ({readError})");
+            ImGui.TextWrapped($"无法读取当前设置（{readError}）");
 
         var backup = config.RsrSettingsBackup;
         if (backup.IsValid)
         {
             var forlorn = backup.HasForlornPrioritySnapshot
                 ? OnOff(backup.OriginalForlornPriority)
-                : "unchanged (legacy backup)";
-            ImGui.TextDisabled(
-                $"Restore point: Hostile={backup.OriginalHostileType} | " +
-                $"Ignore non-FATE={OnOff(backup.OriginalIgnoreNonFateInFate)} | Forlorn={forlorn}");
+                : "保持不变（旧版备份）";
+            ImGui.TextWrapped(
+                $"还原点　敌对目标 {FateGrinderRsrPresetManager.FormatHostileType(backup.OriginalHostileType)}　" +
+                $"忽略非任务敌人 {OnOff(backup.OriginalIgnoreNonFateInFate)}　优先迷失者 {forlorn}");
         }
 
         if (generalActive)
-            ImGui.TextDisabled("Stop Grinder to change persistent RSR settings.");
+            ImGui.TextDisabled("请先停止连刷，再修改 RSR 的持久设置。");
 
         ImGui.BeginDisabled(generalActive);
         if (!backup.IsValid)
         {
-            if (ImGui.Button("Apply ZBR RSR Preset"))
+            if (ImGui.Button("应用 ZBR 的 RSR 预设"))
             {
                 rsrRestoreConflict = false;
                 FateGrinderRsrPresetManager.TryApply(out rsrPresetMessage);
@@ -213,7 +206,7 @@ internal sealed class FateGrinderWindow : Window
         {
             if (!backup.HasForlornPrioritySnapshot)
             {
-                if (ImGui.Button("Upgrade ZBR RSR Preset"))
+                if (ImGui.Button("升级 ZBR 的 RSR 预设"))
                 {
                     rsrRestoreConflict = false;
                     FateGrinderRsrPresetManager.TryApply(out rsrPresetMessage);
@@ -221,7 +214,7 @@ internal sealed class FateGrinderWindow : Window
                 ImGui.SameLine();
             }
 
-            if (ImGui.Button("Restore RSR Settings"))
+            if (ImGui.Button("还原 RSR 设置"))
             {
                 var result = FateGrinderRsrPresetManager.TryRestore(false, out rsrPresetMessage);
                 rsrRestoreConflict = result == FateGrinderRsrRestoreResult.Conflict;
@@ -230,36 +223,36 @@ internal sealed class FateGrinderWindow : Window
             if (rsrRestoreConflict)
             {
                 ImGui.TextWrapped(rsrPresetMessage);
-                if (ImGui.Button("Restore Anyway"))
+                if (ImGui.Button("仍要还原"))
                 {
                     var result = FateGrinderRsrPresetManager.TryRestore(true, out rsrPresetMessage);
                     rsrRestoreConflict = result == FateGrinderRsrRestoreResult.Conflict;
                 }
                 ImGui.SameLine();
-                if (ImGui.Button("Keep Current"))
+                if (ImGui.Button("保留当前设置"))
                 {
                     FateGrinderRsrPresetManager.KeepCurrentAndClearBackup();
                     rsrRestoreConflict = false;
-                    rsrPresetMessage = "Current RSR settings kept; restore point cleared.";
+                    rsrPresetMessage = "已保留当前 RSR 设置并清除还原点。";
                 }
             }
         }
         ImGui.EndDisabled();
 
         if (!string.IsNullOrWhiteSpace(rsrPresetMessage) && !rsrRestoreConflict)
-            ImGui.TextDisabled(rsrPresetMessage);
+            ImGui.TextWrapped(rsrPresetMessage);
 
         if (config.ExperimentalCombat && !FateGrinderRsrPresetManager.AreDesiredSettingsActive(out var presetDetail))
-            ImGui.TextWrapped($"Fallback to legacy combat: {presetDetail}");
+            ImGui.TextWrapped($"已切换回原战斗方式。{presetDetail}");
     }
 
     private void DrawLiveFates(FateGrindingSnapshot grinder)
     {
         var live = automation.GetLiveFateDiagnostics();
-        if (!ImGui.CollapsingHeader($"Live FATEs ({live.Count})", ImGuiTreeNodeFlags.DefaultOpen))
+        if (!ImGui.CollapsingHeader($"当前危命任务（{live.Count}）", ImGuiTreeNodeFlags.DefaultOpen))
             return;
 
-        if (!ImGui.BeginChild("GrinderLiveFates", new Vector2(0f, 230f), true))
+        if (!ImGui.BeginChild("GrinderLiveFates", new Vector2(0f, 8f * ImGui.GetTextLineHeightWithSpacing()), true))
         {
             ImGui.EndChild();
             return;
@@ -273,15 +266,15 @@ internal sealed class FateGrinderWindow : Window
                 SetBlacklisted(fate.FateId, blacklisted);
             ImGui.SameLine();
 
-            var distance = fate.Distance == float.MaxValue ? "?" : $"{fate.Distance:F1}y";
+            var distance = fate.Distance == float.MaxValue ? "?" : $"{fate.Distance:F1} 米";
             var remaining = FormatRemainingTime(fate.TimeRemainingSeconds);
             var flags = fate.IsRequiredTarget
-                ? " [BOOK]"
+                ? " [文书]"
                 : fate.IsKnownPrerequisite
-                    ? " [PREREQ]"
+                    ? " [前置]"
                     : string.Empty;
-            var active = grinder.ActiveFillerFateId == fate.FateId ? " [ACTIVE]" : string.Empty;
-            ImGui.Text($"{fate.Name} [{fate.FateId}] | {fate.State} {fate.Progress}% | {remaining} | {distance}{flags}{active}");
+            var active = grinder.ActiveFillerFateId == fate.FateId ? " [执行中]" : string.Empty;
+            ImGui.TextWrapped($"{fate.Name} [{fate.FateId}]　{fate.State.DisplayName()} {fate.Progress}%　{remaining}　{distance}{flags}{active}");
             ImGui.PopID();
         }
 
@@ -290,14 +283,14 @@ internal sealed class FateGrinderWindow : Window
 
     private void DrawBlacklist()
     {
-        if (!ImGui.CollapsingHeader("Blacklist"))
+        if (!ImGui.CollapsingHeader("黑名单"))
             return;
 
-        ImGui.TextDisabled("Optional/general FATEs only; required book work ignores this list.");
-        ImGui.SetNextItemWidth(120f);
-        ImGui.InputInt("FATE ID", ref manualFateId, 0, 0);
+        ImGui.TextDisabled("仅影响可选任务和普通连刷。文书必做任务不受黑名单限制。");
+        ImGui.SetNextItemWidth(8f * ImGui.GetFontSize());
+        ImGui.InputInt("危命任务编号", ref manualFateId, 0, 0);
         ImGui.SameLine();
-        if (ImGui.Button("Add"))
+        if (ImGui.Button("添加"))
         {
             if (manualFateId is > 0 and <= ushort.MaxValue)
             {
@@ -306,7 +299,7 @@ internal sealed class FateGrinderWindow : Window
             }
             else
             {
-                ZodiacBuddyPlugin.PrintError("Enter a valid FATE ID between 1 and 65535.");
+                ZodiacBuddyPlugin.PrintError("请输入 1 至 65535 之间的危命任务编号。");
             }
         }
 
@@ -317,16 +310,16 @@ internal sealed class FateGrinderWindow : Window
 
         if (blacklist.Length == 0)
         {
-            ImGui.TextDisabled("None");
+            ImGui.TextDisabled("暂无");
             return;
         }
 
-        if (ImGui.BeginChild("FateGrinderBlacklist", new Vector2(0f, 150f), true))
+        if (ImGui.BeginChild("FateGrinderBlacklist", new Vector2(0f, 5f * ImGui.GetTextLineHeightWithSpacing()), true))
         {
             foreach (var fateId in blacklist)
             {
                 ImGui.PushID(fateId);
-                if (ImGui.SmallButton("Remove"))
+                if (ImGui.SmallButton("移除"))
                 {
                     SetBlacklisted(fateId, false);
                     ImGui.PopID();
@@ -363,7 +356,7 @@ internal sealed class FateGrinderWindow : Window
             : $"{(int)remaining.TotalMinutes}:{remaining.Seconds:00}";
     }
 
-    private static string OnOff(bool value) => value ? "On" : "Off";
+    private static string OnOff(bool value) => value ? "开" : "关";
 
     private static bool IsExecutorTerminal(FateAutomationState state)
         => state is FateAutomationState.Idle

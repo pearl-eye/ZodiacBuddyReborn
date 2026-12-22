@@ -1,5 +1,4 @@
 using Dalamud.Bindings.ImGui;
-using Dalamud.Interface.Windowing;
 using System;
 using System.Linq;
 using System.Numerics;
@@ -8,7 +7,7 @@ using ZodiacBuddy.Systems.Fates;
 
 namespace ZodiacBuddy.Stages.Animus;
 
-internal sealed class FateDebugWindow : Window
+internal sealed class FateDebugWindow : PluginWindow
 {
     private readonly AnimusAutomationFacade automation;
     private string filter = string.Empty;
@@ -16,20 +15,17 @@ internal sealed class FateDebugWindow : Window
     private ushort selectedLiveFateId;
     private bool grindWhenUnavailable = true;
 
-    internal FateDebugWindow(AnimusAutomationFacade automation) : base("ZodiacBuddy FATE Test Harness")
+    internal FateDebugWindow(AnimusAutomationFacade automation) : base("ZodiacBuddy 危命任务测试", new(1050, 810), new(600, 400))
     {
         this.automation = automation;
-        Size = new Vector2(920f, 760f);
-        SizeCondition = ImGuiCond.FirstUseEver;
-        RespectCloseHotkey = true;
     }
 
-    public override void Draw()
+    protected override void DrawContents()
     {
         var snapshot = automation.GetFateDebugSnapshot();
         var grinder = automation.GetFateGrindingSnapshot();
 
-        ImGui.TextWrapped("Exercises the same FATE executor used by Animus automation. Selected Trials FATE tests can optionally grind other live FATEs while the requested FATE is absent. Continuous general grinding and persistent FATE exclusions now live in the production grinder window.");
+        ImGui.TextWrapped("使用黄道文书的危命任务执行逻辑进行测试。等待指定目标时可先刷同一区域的其他危命任务。持续连刷和黑名单请在连刷窗口中设置。");
         ImGui.Spacing();
 
         DrawExecutionStatus(snapshot, grinder);
@@ -41,67 +37,67 @@ internal sealed class FateDebugWindow : Window
 
     private void DrawExecutionStatus(FateAutomationSnapshot snapshot, FateGrindingSnapshot grinder)
     {
-        if (!ImGui.CollapsingHeader("Execution / grinder state", ImGuiTreeNodeFlags.DefaultOpen))
+        if (!ImGui.CollapsingHeader("任务与连刷状态", ImGuiTreeNodeFlags.DefaultOpen))
             return;
 
-        ImGui.Text($"Executor: {snapshot.State} | Purpose: {snapshot.Purpose}");
+        ImGui.TextWrapped($"执行状态 {snapshot.State.DisplayName()}　用途 {snapshot.Purpose.DisplayName()}");
         if (snapshot.TargetFateId != 0)
-            ImGui.Text($"Requested FATE: {snapshot.TargetName} ({snapshot.TargetFateId})");
+            ImGui.Text($"指定任务 {snapshot.TargetName}（{snapshot.TargetFateId}）");
         if (snapshot.WorkingFateId != 0)
-            ImGui.Text($"Working FATE: {FateMetadata.GetName(snapshot.WorkingFateId)} ({snapshot.WorkingFateId}){(snapshot.WorkingPrerequisite ? " [prerequisite]" : string.Empty)}");
-        ImGui.TextWrapped($"Executor status: {snapshot.Status}");
+            ImGui.TextWrapped($"当前任务 {FateMetadata.GetName(snapshot.WorkingFateId)}（{snapshot.WorkingFateId}）{(snapshot.WorkingPrerequisite ? " [前置]" : string.Empty)}");
+        ImGui.TextWrapped($"当前操作　{snapshot.Status}");
 
         if (snapshot.RuntimeResult.Kind != FateExecutionResultKind.None)
-            ImGui.TextWrapped($"Runtime result: {snapshot.RuntimeResult.Kind} - {snapshot.RuntimeResult.Status}");
+            ImGui.TextWrapped($"执行结果　{snapshot.RuntimeResult.Kind.DisplayName()} - {snapshot.RuntimeResult.Status}");
         if (snapshot.FinalResult.Kind != FateExecutionResultKind.None)
-            ImGui.TextWrapped($"Final result: {snapshot.FinalResult.Kind} - {snapshot.FinalResult.Status}");
+            ImGui.TextWrapped($"最终结果　{snapshot.FinalResult.Kind.DisplayName()} - {snapshot.FinalResult.Status}");
 
         ImGui.Spacing();
-        ImGui.Text($"Grinder: {(grinder.Active ? grinder.Mode.ToString() : "Inactive")}");
+        ImGui.Text($"连刷模式　{(grinder.Active ? grinder.Mode.DisplayName() : "未开启")}");
         if (grinder.DesiredFateId != 0)
-            ImGui.Text($"Desired FATE: {FateMetadata.GetName(grinder.DesiredFateId)} ({grinder.DesiredFateId})");
+            ImGui.TextWrapped($"等待目标 {FateMetadata.GetName(grinder.DesiredFateId)}（{grinder.DesiredFateId}）");
         if (grinder.ActiveFillerFateId != 0)
-            ImGui.Text($"Active filler: {FateMetadata.GetName(grinder.ActiveFillerFateId)} ({grinder.ActiveFillerFateId})");
-        ImGui.Text($"Filler attempts this session: {grinder.FillerAttempts}");
-        ImGui.TextWrapped($"Grinder status: {grinder.Status}");
+            ImGui.TextWrapped($"临时任务 {FateMetadata.GetName(grinder.ActiveFillerFateId)}（{grinder.ActiveFillerFateId}）");
+        ImGui.Text($"本次尝试的临时任务数　{grinder.FillerAttempts}");
+        ImGui.TextWrapped($"连刷状态　{grinder.Status}");
         if (grinder.LastResult.Kind != FateExecutionResultKind.None)
-            ImGui.TextWrapped($"Last filler/target result: {grinder.LastResult.Kind} - {grinder.LastResult.Status}");
+            ImGui.TextWrapped($"上次任务结果　{grinder.LastResult.Kind.DisplayName()} - {grinder.LastResult.Status}");
 
         var executorActive = !IsExecutorTerminal(snapshot.State);
-        if (executorActive && ImGui.Button("Stop active FATE run"))
+        if (executorActive && ImGui.Button("停止当前危命任务"))
             automation.CancelFateDebugRun();
 
         if (grinder.Active)
         {
             if (executorActive)
                 ImGui.SameLine();
-            if (ImGui.Button("Stop grinder"))
+            if (ImGui.Button("停止连刷"))
                 automation.StopFateGrinding();
         }
     }
 
     private void DrawBookTargetHarness(FateAutomationSnapshot snapshot, FateGrindingSnapshot grinder)
     {
-        if (!ImGui.CollapsingHeader("Trials of the Braves target tests", ImGuiTreeNodeFlags.DefaultOpen))
+        if (!ImGui.CollapsingHeader("黄道文书目标测试", ImGuiTreeNodeFlags.DefaultOpen))
             return;
 
-        ImGui.Checkbox("Grind local FATEs while selected target is unavailable", ref grindWhenUnavailable);
-        ImGui.TextDisabled("When enabled, the harness probes the selected FATE first. If absent, it executes experimental filler FATEs in that target's territory and preempts them as soon as the selected FATE or its prerequisite becomes actionable.");
+        ImGui.Checkbox("等待指定目标时先刷本区域的其他危命任务", ref grindWhenUnavailable);
+        ImGui.TextDisabled("优先检查指定任务。若尚未出现，将尝试执行同一区域的其他危命任务，目标或前置任务出现后立即切换。");
         ImGui.Spacing();
 
         ImGui.SetNextItemWidth(-1f);
-        ImGui.InputTextWithHint("##FateFilter", "Filter by FATE name, zone, or ID", ref filter, 128);
+        ImGui.InputTextWithHint("##FateFilter", "输入任务名称、区域或编号筛选", ref filter, 128);
 
         var allTargets = automation.GetDebugFateTargets();
         var targets = allTargets.Where(target => MatchesFilter(target, filter)).ToArray();
-        if (ImGui.BeginChild("BookFateList", new Vector2(0f, 180f), true))
+        if (ImGui.BeginChild("BookFateList", new Vector2(0f, 6f * ImGui.GetTextLineHeightWithSpacing()), true))
         {
             foreach (var target in targets)
             {
                 var prerequisite = FateMetadata.GetPrerequisite(checked((ushort)target.FateId));
                 var label = prerequisite == 0
                     ? $"{target.Name}  [{target.FateId}]  -  {target.ZoneName}"
-                    : $"{target.Name}  [{target.FateId}]  -  {target.ZoneName}  (chain: {FateMetadata.GetName(prerequisite)} [{prerequisite}])";
+                    : $"{target.Name}  [{target.FateId}]  -  {target.ZoneName}（前置任务 {FateMetadata.GetName(prerequisite)} [{prerequisite}]）";
                 if (ImGui.Selectable(label, selectedFateId == target.FateId))
                     selectedFateId = target.FateId;
             }
@@ -111,7 +107,7 @@ internal sealed class FateDebugWindow : Window
         var selected = allTargets.FirstOrDefault(target => target.FateId == selectedFateId);
         if (selected.FateId == 0)
         {
-            ImGui.TextDisabled("Select one of the Trials of the Braves FATEs above.");
+            ImGui.TextDisabled("请在上方选择一个文书危命任务。");
             return;
         }
 
@@ -119,7 +115,7 @@ internal sealed class FateDebugWindow : Window
         var canStart = !grinder.Active && IsExecutorTerminal(snapshot.State);
         if (canStart)
         {
-            var label = grindWhenUnavailable ? "Start selected FATE test + grind fallback" : "Start selected FATE test";
+            var label = grindWhenUnavailable ? "测试所选任务并在等待时连刷" : "测试所选任务";
             if (ImGui.Button(label))
             {
                 if (grindWhenUnavailable)
@@ -128,7 +124,7 @@ internal sealed class FateDebugWindow : Window
                     automation.StartDebugFate(selected.FateId);
             }
             ImGui.SameLine();
-            if (ImGui.Button("Open selected map marker"))
+            if (ImGui.Button("在地图上标记目标"))
                 Service.GameGui.OpenMapWithMapLink(selected.Position);
         }
     }
@@ -137,51 +133,51 @@ internal sealed class FateDebugWindow : Window
     {
         var fateId = checked((ushort)selected.FateId);
         var prereqId = FateMetadata.GetPrerequisite(fateId);
-        ImGui.Text($"Selected: {selected.Name} ({selected.FateId}) - {selected.ZoneName}");
+        ImGui.Text($"已选择 {selected.Name}（{selected.FateId}）- {selected.ZoneName}");
         if (prereqId != 0)
-            ImGui.Text($"Prerequisite: {FateMetadata.GetName(prereqId)} ({prereqId})");
+            ImGui.Text($"前置任务 {FateMetadata.GetName(prereqId)}（{prereqId}）");
         if (FateMetadata.GetFallbackSpawnerName(prereqId) is { } prerequisiteSpawner)
-            ImGui.Text($"Prerequisite starter NPC: {prerequisiteSpawner}");
+            ImGui.Text($"前置任务触发人　{prerequisiteSpawner}");
         if (FateMetadata.GetFallbackSpawnerName(fateId) is { } targetSpawner)
-            ImGui.Text($"Target starter NPC: {targetSpawner}");
+            ImGui.Text($"目标任务触发人　{targetSpawner}");
         if (FateMetadata.IsEscort(fateId))
-            ImGui.TextDisabled("Known handling: escort-anchor follow.");
+            ImGui.TextDisabled("处理方式　跟随护送对象。");
         else if (FateMetadata.GetPrimaryCombatTargetName(fateId) is { } primaryCombatTarget)
         {
             if (FateMetadata.GetSecondaryCombatTargetName(fateId) is { } secondaryCombatTarget)
-                ImGui.TextDisabled($"Known handling: priority combat targets '{primaryCombatTarget}' > '{secondaryCombatTarget}'.");
+                ImGui.TextDisabled($"优先攻击顺序　{primaryCombatTarget} > {secondaryCombatTarget}。");
             else
-                ImGui.TextDisabled($"Known handling: priority combat target '{primaryCombatTarget}'.");
+                ImGui.TextDisabled($"优先攻击目标　{primaryCombatTarget}。");
         }
         else if (FateMetadata.PrefersEventObjects(fateId))
-            ImGui.TextDisabled("Known handling: FATE objective objects are prioritized.");
+            ImGui.TextDisabled("优先与任务物件交互。");
     }
 
     private void DrawLiveFateHarness(FateAutomationSnapshot snapshot, FateGrindingSnapshot grinder)
     {
-        if (!ImGui.CollapsingHeader("Live FATE discovery / general grinder", ImGuiTreeNodeFlags.DefaultOpen))
+        if (!ImGui.CollapsingHeader("本区域危命任务与连刷", ImGuiTreeNodeFlags.DefaultOpen))
             return;
 
-        ImGui.TextWrapped("This section exposes every live FATE currently visible to Dalamud in the territory for discovery diagnostics and one-off execution tests. Continuous general grinding now lives in the production FATE grinder window.");
+        ImGui.TextWrapped("这里列出卫月在本区域检测到的危命任务，可查看诊断信息或单次测试。持续连刷请使用危命任务连刷窗口。");
         ImGui.Spacing();
 
         var executorBusy = !IsExecutorTerminal(snapshot.State);
 #if DEBUG
-        if (ImGui.Button("Open production FATE grinder"))
+        if (ImGui.Button("打开危命任务连刷窗口"))
             Service.Plugin.OpenFateGrinderWindow();
-        ImGui.TextDisabled("Continuous general grinding and persistent FATE exclusions are configured in the production grinder window (/zgrind). This harness remains for diagnostics and one-off execution tests.");
+        ImGui.TextDisabled("输入 /zgrind 可设置持续连刷和黑名单。此窗口用于诊断和单次测试。");
 #endif
 
         var live = automation.GetLiveFateDiagnostics();
-        ImGui.Text($"Live FATEs exposed: {live.Count}");
-        if (ImGui.BeginChild("LiveFateList", new Vector2(0f, 210f), true))
+        ImGui.Text($"检测到的危命任务数　{live.Count}");
+        if (ImGui.BeginChild("LiveFateList", new Vector2(0f, 7f * ImGui.GetTextLineHeightWithSpacing()), true))
         {
             foreach (var fate in live)
             {
-                var distance = fate.Distance == float.MaxValue ? "?" : $"{fate.Distance:F1}y";
+                var distance = fate.Distance == float.MaxValue ? "?" : $"{fate.Distance:F1} 米";
                 var mineGround = UsesUGhamaroGroundTravel(fate);
-                var flags = fate.IsCurrentFate ? " [CURRENT]" : fate.IsRequiredTarget ? " [BOOK]" : fate.IsKnownPrerequisite ? " [PREREQ]" : mineGround ? " [MINE-GROUND]" : string.Empty;
-                var label = $"{fate.Name} [{fate.FateId}] {fate.State} {fate.Progress}% {distance}{flags} | {fate.RuleName} | E:{fate.TaggedEnemies} F:{fate.TaggedFriendlies} O:{fate.TaggedEventObjects}";
+                var flags = fate.IsCurrentFate ? " [当前]" : fate.IsRequiredTarget ? " [文书]" : fate.IsKnownPrerequisite ? " [前置]" : mineGround ? " [矿山地面]" : string.Empty;
+                var label = $"{fate.Name} [{fate.FateId}] {fate.State.DisplayName()} {fate.Progress}% {distance}{flags} | {fate.RuleName} | 敌 {fate.TaggedEnemies} 友 {fate.TaggedFriendlies} 物件 {fate.TaggedEventObjects}";
                 if (ImGui.Selectable(label, selectedLiveFateId == fate.FateId))
                     selectedLiveFateId = fate.FateId;
             }
@@ -191,36 +187,36 @@ internal sealed class FateDebugWindow : Window
         var selected = live.FirstOrDefault(fate => fate.FateId == selectedLiveFateId);
         if (selected.FateId == 0)
         {
-            ImGui.TextDisabled("Select a live FATE to inspect its discovery data or run it once.");
+            ImGui.TextDisabled("请选择一个危命任务，查看诊断信息或执行一次。");
             return;
         }
 
-        ImGui.Text($"{selected.Name} ({selected.FateId}) | State={selected.State} | Progress={selected.Progress}% | HandIn={selected.HandInCount}");
-        ImGui.Text($"Rule={selected.RuleName} ({selected.RuleRaw}) | FateRuleEx={selected.FateRuleEx}");
-        ImGui.Text($"Level={selected.Level}-{selected.MaxLevel} | Remaining={selected.TimeRemainingSeconds}s / Duration={selected.DurationSeconds}s | StartEpoch={selected.StartTimeEpoch} | Bonus={selected.HasBonus}");
-        ImGui.Text($"Territory={selected.TerritoryTypeId} | Icon={selected.IconId} | MapIcon={selected.MapIconId}");
-        ImGui.Text($"Position=({selected.Position.X:F1}, {selected.Position.Y:F1}, {selected.Position.Z:F1}) | Radius={selected.Radius:F1} | Distance={(selected.Distance == float.MaxValue ? "?" : $"{selected.Distance:F1}y")}");
-        ImGui.Text($"Current={selected.IsCurrentFate} | BookTarget={selected.IsRequiredTarget} | KnownPrerequisite={selected.IsKnownPrerequisite} | KnownSpecialHandling={selected.HasKnownSpecialHandling} | U'GhamaroGroundTravel={UsesUGhamaroGroundTravel(selected)}");
-        ImGui.TextWrapped($"Objective: {selected.Objective}");
-        ImGui.TextWrapped($"Description: {selected.Description}");
-        ImGui.Text($"Tagged actors: enemies={selected.TaggedEnemies}, friendlies={selected.TaggedFriendlies}, eventObjects={selected.TaggedEventObjects}, other={selected.TaggedOtherObjects}");
-        ImGui.TextWrapped($"Tagged actor identities: {selected.TaggedActorSummary}");
-        ImGui.Text($"MotivationNpc: {selected.MotivationNpcId}");
-        ImGui.TextWrapped($"MotivationNpc object: {selected.MotivationNpcSummary}");
-        ImGui.Text($"ObjectiveNpc: {selected.ObjectiveNpcId}");
-        ImGui.TextWrapped($"ObjectiveNpc object: {selected.ObjectiveNpcSummary}");
-        ImGui.Text($"SheetEventItem={selected.SheetEventItemId} x{selected.SheetEventItemCount} | EventItem={selected.EventItemId} x{selected.EventItemCount}");
-        ImGui.Text($"ReqEventItem={selected.RequiredEventItemId} x{selected.RequiredEventItemCount} | TurnInEventItem={selected.TurnInEventItemId} x{selected.TurnInEventItemCount}");
-        ImGui.Text($"Objective markers: {selected.ObjectiveMarkerCount}");
-        ImGui.TextWrapped($"Objective marker data: {selected.ObjectiveMarkerSummary}");
+        ImGui.TextWrapped($"{selected.Name}（{selected.FateId}）　状态 {selected.State.DisplayName()}　进度 {selected.Progress}%　已交纳 {selected.HandInCount}");
+        ImGui.TextWrapped($"规则 {selected.RuleName}（{selected.RuleRaw}）　扩展规则 {selected.FateRuleEx}");
+        ImGui.TextWrapped($"等级 {selected.Level}-{selected.MaxLevel}　剩余 {selected.TimeRemainingSeconds} 秒 / 共 {selected.DurationSeconds} 秒　开始时间戳 {selected.StartTimeEpoch}　加成 {selected.HasBonus}");
+        ImGui.TextWrapped($"区域 {selected.TerritoryTypeId}　图标 {selected.IconId}　地图图标 {selected.MapIconId}");
+        ImGui.TextWrapped($"坐标（{selected.Position.X:F1}, {selected.Position.Y:F1}, {selected.Position.Z:F1}）　半径 {selected.Radius:F1}　距离 {(selected.Distance == float.MaxValue ? "?" : $"{selected.Distance:F1} 米")}");
+        ImGui.TextWrapped($"当前任务 {selected.IsCurrentFate}　文书目标 {selected.IsRequiredTarget}　已知前置 {selected.IsKnownPrerequisite}　特殊处理 {selected.HasKnownSpecialHandling}　矿山地面移动 {UsesUGhamaroGroundTravel(selected)}");
+        ImGui.TextWrapped($"任务目标　{selected.Objective}");
+        ImGui.TextWrapped($"说明　{selected.Description}");
+        ImGui.TextWrapped($"关联对象　敌方 {selected.TaggedEnemies}，友方 {selected.TaggedFriendlies}，交互物件 {selected.TaggedEventObjects}，其他 {selected.TaggedOtherObjects}");
+        ImGui.TextWrapped($"关联对象详情　{selected.TaggedActorSummary}");
+        ImGui.Text($"触发 NPC 编号　{selected.MotivationNpcId}");
+        ImGui.TextWrapped($"触发 NPC 信息　{selected.MotivationNpcSummary}");
+        ImGui.Text($"目标 NPC 编号　{selected.ObjectiveNpcId}");
+        ImGui.TextWrapped($"目标 NPC 信息　{selected.ObjectiveNpcSummary}");
+        ImGui.TextWrapped($"数据表任务物品 {selected.SheetEventItemId} × {selected.SheetEventItemCount}　当前物品 {selected.EventItemId} × {selected.EventItemCount}");
+        ImGui.TextWrapped($"所需物品 {selected.RequiredEventItemId} × {selected.RequiredEventItemCount}　交纳物品 {selected.TurnInEventItemId} × {selected.TurnInEventItemCount}");
+        ImGui.Text($"目标标记数量　{selected.ObjectiveMarkerCount}");
+        ImGui.TextWrapped($"目标标记数据　{selected.ObjectiveMarkerSummary}");
 
-        if (ImGui.Button("Copy selected FATE diagnostics"))
+        if (ImGui.Button("复制所选任务的诊断信息"))
             ImGui.SetClipboardText(FormatDiagnostic(selected));
         ImGui.SameLine();
-        if (ImGui.Button("Copy all live FATE diagnostics"))
+        if (ImGui.Button("复制所有当前任务的诊断信息"))
             ImGui.SetClipboardText(string.Join("\n\n", live.Select(FormatDiagnostic)));
 
-        if (!grinder.Active && !executorBusy && ImGui.Button("Run selected live FATE once"))
+        if (!grinder.Active && !executorBusy && ImGui.Button("执行所选危命任务一次"))
             automation.StartDebugLiveFate(selected.FateId);
     }
 

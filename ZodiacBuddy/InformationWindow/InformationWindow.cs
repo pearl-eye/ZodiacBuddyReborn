@@ -3,6 +3,7 @@ using System.Numerics;
 
 using Dalamud.Interface;
 using Dalamud.Interface.Colors;
+using Dalamud.Interface.Utility;
 using FFXIVClientStructs.FFXIV.Client.Game;
 using Dalamud.Bindings.ImGui;
 using ZodiacBuddy.BonusLight;
@@ -52,22 +53,23 @@ public abstract class InformationWindow {
         if (!this.ShowWindow)
             return;
 
-        var flags = ImGuiWindowFlags.NoFocusOnAppearing |
-                    ImGuiWindowFlags.NoTitleBar |
-                    ImGuiWindowFlags.NoScrollbar;
+        var flags = ImGuiWindowFlags.NoFocusOnAppearing | ImGuiWindowFlags.NoTitleBar;
+        if (!InfoWindowConfiguration.ManualSize)
+            flags |= ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoScrollbar;
 
         flags |= InfoWindowConfiguration.ClickThrough
             ? ImGuiWindowFlags.NoInputs
             : ImGuiWindowFlags.None;
 
+        if (InfoWindowConfiguration.ManualSize)
+            ImGui.SetNextWindowSizeConstraints(new Vector2(180, 90) * ImGuiHelpers.GlobalScale, new Vector2(float.MaxValue));
+
         if (ImGui.Begin(this.Name, flags)) {
+            ImGui.SetWindowFontScale(1f);
+            using var font = Service.Plugin.TextFont?.Push();
             this.DisplayRelicInfo(this.MainHandItem);
             this.DisplayRelicInfo(this.OffhandItem);
             this.DisplayBonusLight();
-
-            if (!InfoWindowConfiguration.ManualSize) {
-                ImGui.SetWindowSize(this.Name, Vector2.Zero);
-            }
         }
 
         ImGui.End();
@@ -85,18 +87,12 @@ public abstract class InformationWindow {
     /// <param name="relicName">Name of the relic.</param>
     /// <returns>Vector2 of the determined size.</returns>
     protected static Vector2 DetermineProgressSize(string relicName) {
-        if (!InfoWindowConfiguration.ProgressAutoSize)
-            return Vector2.Zero with { X = InfoWindowConfiguration.ProgressSize };
-
-        if (InfoWindowConfiguration.ManualSize ||
-            BonusConfiguration is { DisplayBonusDuty: true, ActiveBonus.Count: > 0 })
-            return Vector2.Zero with { X = ImGui.GetContentRegionAvail().X - 1 };
-
-        var vector = ImGui.CalcTextSize(relicName) with { Y = 0f };
-
-        return vector.X < 80 ?
-            new Vector2(80, 0) :
-            vector;
+        var width = InfoWindowConfiguration.ProgressAutoSize
+            ? Math.Max(ImGui.GetFontSize() * 12f, ImGui.CalcTextSize(relicName).X)
+            : InfoWindowConfiguration.ProgressSize * ImGuiHelpers.GlobalScale;
+        if (InfoWindowConfiguration.ManualSize)
+            width = InfoWindowConfiguration.ProgressAutoSize ? -1f : Math.Min(width, ImGui.GetContentRegionAvail().X);
+        return new Vector2(width, ImGui.GetFontSize() * 1.5f);
     }
 
     private void DisplayBonusLight() {
@@ -121,7 +117,7 @@ public abstract class InformationWindow {
                 var dutyName = BonusLightDuty.GetValue(territoryId).DutyName
                     .Replace("\u0152", "Oe")
                     .Replace("\u0153", "oe");
-                ImGui.Text($"\"{dutyName}\"");
+                ImGui.TextUnformatted(dutyName);
             }
         }
     }

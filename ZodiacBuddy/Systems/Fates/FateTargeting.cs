@@ -411,8 +411,11 @@ internal static unsafe class FateTargeting
         return nearest;
     }
 
-    internal static IBattleNpc? GetBestCombatTargetByName(ushort fateId, ulong stickyTargetId, string targetName)
+    internal static IBattleNpc? GetBestCombatTargetByName(ushort fateId, ulong stickyTargetId, string? targetName, uint expectedBNpcNameId = 0)
     {
+        if (string.IsNullOrWhiteSpace(targetName) && expectedBNpcNameId == 0)
+            return null;
+
         if (stickyTargetId != 0)
         {
             foreach (var obj in Svc.Objects)
@@ -420,7 +423,7 @@ internal static unsafe class FateTargeting
                 if (obj is IBattleNpc sticky
                     && sticky.GameObjectId == stickyTargetId
                     && IsFateEnemy(sticky, fateId)
-                    && sticky.Name.TextValue.Equals(targetName, StringComparison.OrdinalIgnoreCase))
+                    && MatchesActor(sticky, targetName, expectedBNpcNameId))
                     return sticky;
             }
         }
@@ -435,7 +438,7 @@ internal static unsafe class FateTargeting
         {
             if (obj is not IBattleNpc npc
                 || !IsFateEnemy(npc, fateId)
-                || !npc.Name.TextValue.Equals(targetName, StringComparison.OrdinalIgnoreCase))
+                || !MatchesActor(npc, targetName, expectedBNpcNameId))
                 continue;
 
             var distance = Vector3.DistanceSquared(player.Position, npc.Position);
@@ -688,8 +691,11 @@ internal static unsafe class FateTargeting
         return leashCenter.HasValue ? highestHpThreat ?? highestHp : highestHp;
     }
 
-    internal static IBattleNpc? GetFriendlyFateNpcByName(ushort fateId, string expectedName)
+    internal static IBattleNpc? GetFriendlyFateNpcByName(ushort fateId, string? expectedName, uint expectedBNpcNameId = 0)
     {
+        if (string.IsNullOrWhiteSpace(expectedName) && expectedBNpcNameId == 0)
+            return null;
+
         var player = Player.Object;
         if (player == null)
             return null;
@@ -703,7 +709,7 @@ internal static unsafe class FateTargeting
                 || npc.MaxHp == 0
                 || GetFateId(npc) != fateId
                 || IsAttackableEnemy(npc)
-                || !npc.Name.TextValue.Equals(expectedName, StringComparison.OrdinalIgnoreCase))
+                || !MatchesActor(npc, expectedName, expectedBNpcNameId))
                 continue;
 
             var distance = Vector3.DistanceSquared(player.Position, npc.Position);
@@ -829,7 +835,7 @@ internal static unsafe class FateTargeting
         return best;
     }
 
-    internal static IGameObject? FindStartNpc(ushort fateId, Vector3 stagingPosition, string? fallbackName = null)
+    internal static IGameObject? FindStartNpc(ushort fateId, Vector3 stagingPosition, string? fallbackName = null, uint fallbackBNpcNameId = 0)
     {
         var manager = FateManager.Instance();
         var context = manager == null ? null : manager->GetFateById(fateId);
@@ -870,8 +876,7 @@ internal static unsafe class FateTargeting
             }
 
             if (withinStarterArea
-                && !string.IsNullOrWhiteSpace(fallbackName)
-                && obj.Name.TextValue.Equals(fallbackName, StringComparison.OrdinalIgnoreCase))
+                && MatchesActor(obj, fallbackName, fallbackBNpcNameId))
             {
                 if (playerDistance < namedDistance)
                 {
@@ -897,23 +902,23 @@ internal static unsafe class FateTargeting
             }
         }
 
-        return string.IsNullOrWhiteSpace(fallbackName)
+        return string.IsNullOrWhiteSpace(fallbackName) && fallbackBNpcNameId == 0
             ? exact ?? nearbyIcon
             : namedWithIcon ?? named ?? exact;
     }
 
-    internal static void LogStartNpcCandidates(ushort fateId, Vector3 stagingPosition, string fallbackName)
+    internal static void LogStartNpcCandidates(ushort fateId, Vector3 stagingPosition, string fallbackName, uint fallbackBNpcNameId = 0)
     {
         var manager = FateManager.Instance();
         var context = manager == null ? null : manager->GetFateById(fateId);
         var motivationNpc = context == null ? 0u : context->MotivationNpc;
         var motivationNpcUsable = motivationNpc != 0 && motivationNpc != InvalidMotivationNpcEntityId;
-        Service.PluginLog.Verbose($"[ZodiacBuddy/FATE] Starter diagnostic FateId={fateId} motivationNpc={motivationNpc} motivationUsable={motivationNpcUsable} fallback='{fallbackName}' staging={stagingPosition}.");
+        Service.PluginLog.Verbose($"[ZodiacBuddy/FATE] Starter diagnostic FateId={fateId} motivationNpc={motivationNpc} motivationUsable={motivationNpcUsable} fallback='{fallbackName}' fallbackBNpcNameId={fallbackBNpcNameId} staging={stagingPosition}.");
 
         foreach (var obj in Svc.Objects)
         {
             var name = obj.Name.TextValue;
-            var nameMatch = name.Equals(fallbackName, StringComparison.OrdinalIgnoreCase);
+            var nameMatch = MatchesActor(obj, fallbackName, fallbackBNpcNameId);
             var motivationMatch = motivationNpcUsable && obj.EntityId == motivationNpc;
             var stagingDistance = Vector3.DistanceSquared(stagingPosition, obj.Position);
             if (!nameMatch && !motivationMatch && stagingDistance > 30f * 30f)
@@ -926,6 +931,10 @@ internal static unsafe class FateTargeting
                 $"nameMatch={nameMatch} motivationMatch={motivationMatch}.");
         }
     }
+
+    private static bool MatchesActor(IGameObject obj, string? expectedName, uint expectedBNpcNameId)
+        => (expectedBNpcNameId != 0 && obj is IBattleNpc battleNpc && battleNpc.NameId == expectedBNpcNameId)
+            || (!string.IsNullOrWhiteSpace(expectedName) && obj.Name.TextValue.Equals(expectedName, StringComparison.OrdinalIgnoreCase));
 
     internal static IGameObject? FindByEntityId(uint entityId)
     {

@@ -47,7 +47,8 @@ internal partial class AnimusManager
                     && FateTargeting.FindStartNpc(
                         targetWhileMoving.FateId,
                         _fateContext.NavigationDestination ?? targetWhileMoving.Position,
-                        FateMetadata.GetFallbackSpawnerName(targetWhileMoving.FateId)) != null;
+                        FateMetadata.GetFallbackSpawnerName(targetWhileMoving.FateId),
+                        FateMetadata.GetFallbackSpawnerBNpcNameId(targetWhileMoving.FateId)) != null;
                 var targetInterruptsNavigation = _fateContext.WorkingFateIsPrerequisite
                     || (targetWhileMoving.State == DalamudFateState.Running
                         && _fateContext.NavigationIntent is FateNavigationIntent.Staging or FateNavigationIntent.StarterNpc)
@@ -92,7 +93,8 @@ internal partial class AnimusManager
                                 && FateTargeting.FindStartNpc(
                                     movingFate.FateId,
                                     _fateContext.NavigationDestination ?? movingFate.Position,
-                                    FateMetadata.GetFallbackSpawnerName(movingFate.FateId)) != null));
+                                    FateMetadata.GetFallbackSpawnerName(movingFate.FateId),
+                                    FateMetadata.GetFallbackSpawnerBNpcNameId(movingFate.FateId)) != null));
                     if (interruptStaging
                         || (_fateContext.NavigationIntent == FateNavigationIntent.StarterNpc
                             && movingFate.State == DalamudFateState.Running))

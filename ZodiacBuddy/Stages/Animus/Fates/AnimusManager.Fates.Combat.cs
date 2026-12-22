@@ -183,17 +183,19 @@ internal partial class AnimusManager
     private IBattleNpc? GetPreferredFateCombatTarget(ushort fateId, ulong stickyTargetId)
     {
         var primaryName = FateMetadata.GetPrimaryCombatTargetName(fateId);
-        if (primaryName != null)
+        var primaryBNpcNameId = FateMetadata.GetPrimaryCombatTargetBNpcNameId(fateId);
+        if (primaryName != null || primaryBNpcNameId != 0)
         {
-            var primary = FateTargeting.GetBestCombatTargetByName(fateId, stickyTargetId, primaryName);
+            var primary = FateTargeting.GetBestCombatTargetByName(fateId, stickyTargetId, primaryName, primaryBNpcNameId);
             if (primary != null)
                 return primary;
         }
 
         var secondaryName = FateMetadata.GetSecondaryCombatTargetName(fateId);
-        return secondaryName == null
+        var secondaryBNpcNameId = FateMetadata.GetSecondaryCombatTargetBNpcNameId(fateId);
+        return secondaryName == null && secondaryBNpcNameId == 0
             ? null
-            : FateTargeting.GetBestCombatTargetByName(fateId, stickyTargetId, secondaryName);
+            : FateTargeting.GetBestCombatTargetByName(fateId, stickyTargetId, secondaryName, secondaryBNpcNameId);
     }
     private IBattleNpc? GetBestFateCombatTarget(IFate fate, ulong stickyTargetId, Vector3? leashCenter = null, float leashDistance = float.MaxValue, ulong defendedObjectId = 0)
     {

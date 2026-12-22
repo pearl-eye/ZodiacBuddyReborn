@@ -82,11 +82,12 @@ internal partial class AnimusManager
                 ? ResolveStagingMapDestination(map) ?? Player.Object!.Position
                 : Player.Object!.Position;
         var fallbackSpawner = FateMetadata.GetFallbackSpawnerName(fate.FateId);
-        var npc = FateTargeting.FindStartNpc(fate.FateId, staging, fallbackSpawner);
+        var fallbackSpawnerBNpcNameId = FateMetadata.GetFallbackSpawnerBNpcNameId(fate.FateId);
+        var npc = FateTargeting.FindStartNpc(fate.FateId, staging, fallbackSpawner, fallbackSpawnerBNpcNameId);
         if (npc == null)
         {
             if (fallbackSpawner != null && EzThrottler.Throttle($"ZBR_FateStarterDiag_{fate.FateId}", 3000))
-                FateTargeting.LogStartNpcCandidates(fate.FateId, staging, fallbackSpawner);
+                FateTargeting.LogStartNpcCandidates(fate.FateId, staging, fallbackSpawner, fallbackSpawnerBNpcNameId);
 
             if (NavigationGeometry.HorizontalDistanceSquared(Player.Object!.Position, staging) > 8f * 8f)
                 EnsureFateNavigation(staging, true, $"FATE starter staging {fate.FateId}", FateNavigationIntent.Staging);
@@ -99,7 +100,7 @@ internal partial class AnimusManager
     }
     private void DriveAbsentFateSpawner(ushort fateId, Vector3 staging, string fallbackName, bool prerequisite)
     {
-        var npc = FateTargeting.FindStartNpc(fateId, staging, fallbackName);
+        var npc = FateTargeting.FindStartNpc(fateId, staging, fallbackName, FateMetadata.GetFallbackSpawnerBNpcNameId(fateId));
         if (npc == null)
         {
             _fateContext.AutomationStatus = $"Waiting for {fallbackName} to become available for {FateMetadata.GetName(fateId)}.";

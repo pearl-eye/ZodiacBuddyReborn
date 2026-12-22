@@ -180,9 +180,10 @@ internal partial class AnimusManager
         }
 
         var fallbackName = FateMetadata.GetEscortNpcName(fateId);
-        if (fallbackName != null)
+        var fallbackBNpcNameId = FateMetadata.GetEscortNpcBNpcNameId(fateId);
+        if (fallbackName != null || fallbackBNpcNameId != 0)
         {
-            var named = FateTargeting.GetFriendlyFateNpcByName(fateId, fallbackName);
+            var named = FateTargeting.GetFriendlyFateNpcByName(fateId, fallbackName, fallbackBNpcNameId);
             if (named != null)
             {
                 source = "known escort-name fallback";

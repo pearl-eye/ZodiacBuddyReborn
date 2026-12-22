@@ -430,6 +430,10 @@ internal readonly record struct BossModNavigationState(bool IsNavigating, bool M
 
 internal static class BossModIPC
 {
+    private static ICallGateSubscriber<string, string?>? getConfig;
+    private static ICallGateSubscriber<string, string, bool>? setConfig;
+    private static ICallGateSubscriber<string, string, string, bool>? setTemporaryConfig;
+    private static ICallGateSubscriber<string, int>? clearTemporaryConfig;
     private static ICallGateSubscriber<List<string>, bool, List<string>>? configuration;
     private static ICallGateSubscriber<string>? getAiPreset;
     private static ICallGateSubscriber<string, object>? setAiPreset;
@@ -438,17 +442,27 @@ internal static class BossModIPC
     private static ICallGateSubscriber<Vector3?>? naviTargetPos;
     private static ICallGateSubscriber<bool>? isNavigating;
     private static ICallGateSubscriber<bool>? isMoving;
+    private static ICallGateSubscriber<bool, bool>? pauseMovementFunc;
     private static ICallGateSubscriber<bool, object>? pauseMovement;
     private static ICallGateSubscriber<Vector3, float, bool, bool>? generateObstacleMap;
     private static ICallGateSubscriber<TaskStatus>? getObstacleMapGenerationStatus;
     private static ICallGateSubscriber<bool>? hasTempObstacleMap;
     private static ICallGateSubscriber<bool>? clearTempObstacleMap;
 
+    internal static bool HasConfigApi
+        => getConfig is { HasFunction: true }
+            && setTemporaryConfig is { HasFunction: true }
+            && clearTemporaryConfig is { HasFunction: true };
+
     internal static bool IsLoaded
-        => configuration is { HasFunction: true };
+        => HasConfigApi || configuration is { HasFunction: true };
 
     internal static void Init()
     {
+        getConfig = Service.Interface.GetIpcSubscriber<string, string?>("BossMod.Config.Get");
+        setConfig = Service.Interface.GetIpcSubscriber<string, string, bool>("BossMod.Config.Set");
+        setTemporaryConfig = Service.Interface.GetIpcSubscriber<string, string, string, bool>("BossMod.Config.SetTemporary");
+        clearTemporaryConfig = Service.Interface.GetIpcSubscriber<string, int>("BossMod.Config.ClearTemporary");
         configuration = Service.Interface.GetIpcSubscriber<List<string>, bool, List<string>>("BossMod.Configuration");
         getAiPreset = Service.Interface.GetIpcSubscriber<string>("BossMod.AI.GetPreset");
         setAiPreset = Service.Interface.GetIpcSubscriber<string, object>("BossMod.AI.SetPreset");
@@ -457,6 +471,7 @@ internal static class BossModIPC
         naviTargetPos = Service.Interface.GetIpcSubscriber<Vector3?>("BossMod.AI.NaviTargetPos");
         isNavigating = Service.Interface.GetIpcSubscriber<bool>("BossMod.AI.IsNavigating");
         isMoving = Service.Interface.GetIpcSubscriber<bool>("BossMod.Movement.IsMoving");
+        pauseMovementFunc = Service.Interface.GetIpcSubscriber<bool, bool>("BossMod.AI.PauseMovement");
         pauseMovement = Service.Interface.GetIpcSubscriber<bool, object>("BossMod.AI.PauseMovement");
         generateObstacleMap = Service.Interface.GetIpcSubscriber<Vector3, float, bool, bool>("BossMod.ObstacleMap.Generate");
         getObstacleMapGenerationStatus = Service.Interface.GetIpcSubscriber<TaskStatus>("BossMod.ObstacleMap.GetGenerationStatus");
@@ -464,10 +479,77 @@ internal static class BossModIPC
         clearTempObstacleMap = Service.Interface.GetIpcSubscriber<bool>("BossMod.ObstacleMap.ClearTempMap");
     }
 
+    internal static bool TryGetConfigValue(string path, out string value)
+    {
+        value = string.Empty;
+        if (getConfig is not { HasFunction: true })
+            return false;
+
+        try
+        {
+            var result = getConfig.InvokeFunc(path);
+            if (result == null)
+                return false;
+
+            value = result;
+            return true;
+        }
+        catch (IpcError)
+        {
+            return false;
+        }
+        catch (Exception exception)
+        {
+            Service.PluginLog.Warning($"[ZodiacBuddy/IPC] BossMod config read failed for {path}: {exception.Message}");
+            return false;
+        }
+    }
+
+    internal static bool TrySetTemporaryConfigValue(string owner, string path, string value)
+    {
+        if (setTemporaryConfig is not { HasFunction: true })
+            return false;
+
+        try
+        {
+            return setTemporaryConfig.InvokeFunc(owner, path, value);
+        }
+        catch (IpcError)
+        {
+            return false;
+        }
+        catch (Exception exception)
+        {
+            Service.PluginLog.Warning($"[ZodiacBuddy/IPC] BossMod temporary config write failed for {path}: {exception.Message}");
+            return false;
+        }
+    }
+
+    internal static bool TryClearTemporaryConfig(string owner)
+    {
+        if (clearTemporaryConfig is not { HasFunction: true })
+            return false;
+
+        try
+        {
+            _ = clearTemporaryConfig.InvokeFunc(owner);
+            return true;
+        }
+        catch (IpcError)
+        {
+            return false;
+        }
+        catch (Exception exception)
+        {
+            Service.PluginLog.Warning($"[ZodiacBuddy/IPC] BossMod temporary config clear failed for {owner}: {exception.Message}");
+            return false;
+        }
+    }
+
     internal static bool TryGetConfiguration(string field, out string value)
     {
         value = string.Empty;
-        if (!IsLoaded || configuration is not { HasFunction: true })
+        if (configuration is not { HasFunction: true })
             return false;
 
         try
@@ -492,13 +574,29 @@ internal static class BossModIPC
 
     internal static bool TrySetConfiguration(string field, string value)
     {
-        if (!IsLoaded || configuration is not { HasFunction: true })
+        if (configuration is { HasFunction: true })
+        {
+            try
+            {
+                var result = configuration.InvokeFunc(["AIConfig", field, value], false);
+                if (result.Count == 0)
+                    return true;
+            }
+            catch (IpcError)
+            {
+            }
+            catch (Exception exception)
+            {
+                Service.PluginLog.Warning($"[ZodiacBuddy/IPC] BossMod configuration write failed for {field}: {exception.Message}");
+            }
+        }
+
+        if (setConfig is not { HasFunction: true })
             return false;
 
         try
         {
-            var result = configuration.InvokeFunc(["AIConfig", field, value], false);
-            return result.Count == 0;
+            return setConfig.InvokeFunc($"ai.{field}", value);
         }
         catch (IpcError)
         {
@@ -506,7 +604,7 @@ internal static class BossModIPC
         }
         catch (Exception exception)
         {
-            Service.PluginLog.Warning($"[ZodiacBuddy/IPC] BossMod configuration write failed for {field}: {exception.Message}");
+            Service.PluginLog.Warning($"[ZodiacBuddy/IPC] BossMod config write failed for ai.{field}: {exception.Message}");
             return false;
         }
     }
@@ -519,7 +617,7 @@ internal static class BossModIPC
 
         try
         {
-            preset = getAiPreset.InvokeFunc();
+            preset = getAiPreset.InvokeFunc() ?? string.Empty;
             return true;
         }
         catch (IpcError)
@@ -618,6 +716,22 @@ internal static class BossModIPC
 
     internal static bool TryPauseMovement(bool pause)
     {
+        if (pauseMovementFunc is { HasFunction: true })
+        {
+            try
+            {
+                return pauseMovementFunc.InvokeFunc(pause);
+            }
+            catch (IpcError)
+            {
+            }
+            catch (Exception exception)
+            {
+                Service.PluginLog.Warning($"[ZodiacBuddy/IPC] BossMod movement pause failed: {exception.Message}");
+                return false;
+            }
+        }
+
         if (pauseMovement is not { HasAction: true })
             return false;
 

@@ -9,6 +9,7 @@ internal sealed class BossModTacticalMovementLease
     internal const float CloseRangeDistance = 2.6f;
     private const float CloseRangeCaptureDistance = 0.8f;
     private const float RangedDistance = 10f;
+    private const string TemporaryConfigOwner = "ZodiacBuddyReborn";
 
     private static readonly HashSet<uint> CloseRangeClassJobs =
     [
@@ -19,11 +20,13 @@ internal sealed class BossModTacticalMovementLease
     ];
 
     private Snapshot? snapshot;
+    private PresetSnapshot? temporaryConfigPresets;
     private float configuredRange;
     private bool moveDelayModified;
     private string? lastUnsupportedMoveDelay;
+    private string? lastTemporaryConfigFailure;
 
-    internal bool IsOwned => snapshot != null;
+    internal bool IsOwned => temporaryConfigPresets != null || snapshot != null;
     internal float ConfiguredRange => configuredRange;
     internal static bool IsCloseRangeClassJob(uint classJobId) => CloseRangeClassJobs.Contains(classJobId);
 
@@ -33,6 +36,22 @@ internal sealed class BossModTacticalMovementLease
         var requestedRange = closeRange
             ? useMeleeCaptureRange ? CloseRangeCaptureDistance : CloseRangeDistance
             : RangedDistance;
+        if (temporaryConfigPresets != null)
+        {
+            if (MathF.Abs(configuredRange - requestedRange) < 0.05f)
+                return true;
+
+            if (!BossModIPC.TrySetTemporaryConfigValue(
+                TemporaryConfigOwner,
+                "ai.DistanceThresholds",
+                FormatDistanceThresholdsJson(requestedRange)))
+                return false;
+
+            configuredRange = requestedRange;
+            Service.PluginLog.Verbose($"[ZodiacBuddy/FATE] BossMod tactical movement range adjusted to {requestedRange:F1}y{(useMeleeCaptureRange && closeRange ? " for initial melee capture" : string.Empty)}.");
+            return true;
+        }
+
         if (snapshot != null)
         {
             if (MathF.Abs(configuredRange - requestedRange) < 0.05f)
@@ -46,7 +65,13 @@ internal sealed class BossModTacticalMovementLease
             return true;
         }
 
-        if (!BossModIPC.IsLoaded || !TryCaptureSnapshot(out var captured))
+        if (!BossModIPC.IsLoaded)
+            return false;
+
+        if (BossModIPC.HasConfigApi && BossModIPC.TryGetConfigValue("ai.AllowActions", out _))
+            return AcquireWithTemporaryConfigApi(requestedRange, closeRange, useMeleeCaptureRange);
+
+        if (!TryCaptureSnapshot(out var captured))
             return false;
 
         if (!TryParseDouble(captured.MoveDelay, out var moveDelay))
@@ -97,6 +122,27 @@ internal sealed class BossModTacticalMovementLease
 
     internal void Release()
     {
+        if (temporaryConfigPresets is PresetSnapshot tempPresets)
+        {
+            try
+            {
+                Service.CommandManager.ProcessCommand("/bmrai off");
+            }
+            catch (Exception exception)
+            {
+                Service.PluginLog.Warning($"[ZodiacBuddy/FATE] Could not disable BossMod AI during tactical movement release: {exception.Message}");
+            }
+
+            if (!BossModIPC.TryClearTemporaryConfig(TemporaryConfigOwner))
+                Service.PluginLog.Warning("[ZodiacBuddy/FATE] Temporary BossMod AI config overrides could not be cleared.");
+
+            RestorePresets(tempPresets, restoreActivePreset: true);
+            temporaryConfigPresets = null;
+            configuredRange = 0f;
+            Service.PluginLog.Verbose("[ZodiacBuddy/FATE] BossMod tactical movement released and temporary AI config overrides cleared.");
+            return;
+        }
+
         if (snapshot is not Snapshot captured)
             return;
 
@@ -114,6 +160,103 @@ internal sealed class BossModTacticalMovementLease
         configuredRange = 0f;
         moveDelayModified = false;
         Service.PluginLog.Verbose("[ZodiacBuddy/FATE] BossMod tactical movement released and temporary AI settings restored.");
+    }
+
+    private bool AcquireWithTemporaryConfigApi(float requestedRange, bool closeRange, bool useMeleeCaptureRange)
+    {
+        if (!BossModIPC.TryGetAiPreset(out var aiPreset)
+            || !BossModIPC.TryGetActivePreset(out var activePreset))
+            return false;
+
+        var presets = new PresetSnapshot(aiPreset, activePreset);
+        if (!ApplyTemporaryMovementOnlyConfiguration(requestedRange, out var failedSetting))
+        {
+            if (!string.Equals(lastTemporaryConfigFailure, failedSetting, StringComparison.Ordinal))
+            {
+                lastTemporaryConfigFailure = failedSetting;
+                Service.PluginLog.Warning($"[ZodiacBuddy/FATE] Could not apply temporary BossMod AI setting '{failedSetting}'. Falling back to vnav.");
+            }
+
+            BossModIPC.TryClearTemporaryConfig(TemporaryConfigOwner);
+            RestorePresets(presets, restoreActivePreset: false);
+            return false;
+        }
+
+        lastTemporaryConfigFailure = null;
+        temporaryConfigPresets = presets;
+        try
+        {
+            Service.CommandManager.ProcessCommand("/bmrai on");
+        }
+        catch (Exception exception)
+        {
+            Service.PluginLog.Warning($"[ZodiacBuddy/FATE] Could not enable BossMod AI: {exception.Message}");
+            BossModIPC.TryClearTemporaryConfig(TemporaryConfigOwner);
+            RestorePresets(presets, restoreActivePreset: false);
+            temporaryConfigPresets = null;
+            return false;
+        }
+
+        configuredRange = requestedRange;
+        Service.PluginLog.Verbose($"[ZodiacBuddy/FATE] BossMod tactical movement acquired via Config.SetTemporary at {requestedRange:F1}y{(useMeleeCaptureRange && closeRange ? " for initial melee capture" : string.Empty)}; actions and autonomous targeting are suppressed; obstacle maps are enabled for the lease.");
+        return true;
+    }
+
+    private static bool ApplyTemporaryMovementOnlyConfiguration(float range, out string failedSetting)
+    {
+        ReadOnlySpan<(string Path, string Value)> settings =
+        [
+            ("ai.FollowSlot", "0"),
+            ("ai.MovementMode", "Full"),
+            ("ai.AllowActions", "false"),
+            ("ai.ManualTarget2", "true"),
+            ("ai.ForbidMovement", "false"),
+            ("ai.FollowDuringCombat", "true"),
+            ("ai.FollowDuringActiveBossModule", "true"),
+            ("ai.FollowOutOfCombat", "true"),
+            ("ai.FollowTarget", "true"),
+            ("ai.UseObstacleMaps", "true"),
+            ("ai.DistanceThresholds", FormatDistanceThresholdsJson(range)),
+            ("ai.DesiredPositional", "Any"),
+            ("ai.PreferredDistance", "0"),
+            ("ai.MoveDelay", "0"),
+            ("ai.FollowRSRDesiredPositional", "false"),
+            ("ai.AutoAFK", "false"),
+        ];
+
+        foreach (var (path, value) in settings)
+        {
+            if (!BossModIPC.TrySetTemporaryConfigValue(TemporaryConfigOwner, path, value))
+            {
+                failedSetting = path;
+                return false;
+            }
+        }
+
+        if (!BossModIPC.TrySetAiPreset(string.Empty))
+        {
+            failedSetting = "BossMod.AI.SetPreset";
+            return false;
+        }
+
+        failedSetting = string.Empty;
+        return true;
+    }
+
+    private static void RestorePresets(PresetSnapshot presets, bool restoreActivePreset)
+    {
+        var restored = BossModIPC.TrySetAiPreset(presets.AiPreset);
+        if (restoreActivePreset && !string.IsNullOrEmpty(presets.ActivePreset))
+            restored &= BossModIPC.TryRestoreActivePreset(presets.ActivePreset);
+
+        if (!restored)
+            Service.PluginLog.Warning("[ZodiacBuddy/FATE] BossMod AI presets could not be restored.");
+    }
+
+    private static string FormatDistanceThresholdsJson(float maxRange)
+    {
+        var formattedMax = maxRange.ToString("0.###", CultureInfo.InvariantCulture);
+        return $"{{\"Tank\":{{\"Minimum\":0,\"Maximum\":{formattedMax}}},\"Healer\":{{\"Minimum\":0,\"Maximum\":{formattedMax}}},\"Melee\":{{\"Minimum\":0,\"Maximum\":{formattedMax}}},\"Ranged\":{{\"Minimum\":0,\"Maximum\":{formattedMax}}}}}";
     }
 
     private static bool TryCaptureSnapshot(out Snapshot captured)
@@ -242,6 +385,10 @@ internal sealed class BossModTacticalMovementLease
 
     private static string FormatFloat(float value)
         => value.ToString(CultureInfo.CurrentCulture);
+
+    private readonly record struct PresetSnapshot(
+        string AiPreset,
+        string? ActivePreset);
 
     private readonly record struct Snapshot(
         int FollowSlot,

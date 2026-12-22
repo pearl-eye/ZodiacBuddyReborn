@@ -3,6 +3,7 @@ using ECommons.Reflection;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Globalization;
 using System.Numerics;
 using System.Reflection;
 using System.Threading;
@@ -72,6 +73,8 @@ internal static class AutoDutyIpc
         try { _stop?.InvokeAction(); } catch (IpcError) { /* swallow */ }
     }
 
+    private const int DutyExitDelayMilliseconds = 5000;
+
     public static bool StartInstance(uint territoryId, DutyMode dutyMode, bool useBareMode = true)
     {
         if (!Enabled || _pushConfigOverrides is null || _run is null) return false;
@@ -80,14 +83,25 @@ internal static class AutoDutyIpc
         try
         {
             var isUnsynced = dutyMode == DutyMode.UnsyncRegular;
-            var configOverrides = new Dictionary<string, string>
+            var coreOverrides = new Dictionary<string, string>
             {
                 ["Meta.DutyModeEnum"] = isUnsynced ? "Regular" : "Support",
                 ["Meta.Unsynced"] = isUnsynced.ToString(),
             };
+            var configOverrides = new Dictionary<string, string>(coreOverrides)
+            {
+                ["DutyConfig.OnlyExitWhenDutyDone"] = bool.TrueString,
+                ["DutyConfig.WaitBeforeLeaving"] = DutyExitDelayMilliseconds.ToString(CultureInfo.InvariantCulture),
+            };
             overridesApplied = _pushConfigOverrides.InvokeFunc(configOverrides);
             if (!overridesApplied)
-                return false;
+            {
+                overridesApplied = _pushConfigOverrides.InvokeFunc(coreOverrides);
+                if (!overridesApplied)
+                    return false;
+
+                Service.PluginLog.Warning("[ZodiacBuddy/IPC] AutoDuty rejected DutyConfig exit overrides; falling back to Meta-only overrides.");
+            }
 
             _run.InvokeAction(territoryId, 1, useBareMode);
             return true;

@@ -78,6 +78,9 @@ internal struct BraveBook {
                 var eventItem = bookRow.EventItem.Value;
 
                 var bookName = eventItem.Name.ExtractText();
+                // The CN event items store the volume title in Singular and leave Name empty.
+                if (string.IsNullOrWhiteSpace(bookName))
+                    bookName = eventItem.Singular.ExtractText();
 
                 var enemyCount = bookRow.MonsterNoteTargetCommon.Count;
                 var dungeonCount = bookRow.MonsterNoteTargetNM.Count;

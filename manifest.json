@@ -1,20 +1,23 @@
 {
-  "Author": "The Combat Reborn Team",
-  "Name": "ZodiacBuddy Reborn",
+  "Author": "The Combat Reborn Team；国服修复维护：pearleye",
+  "Name": "ZodiacBuddy Reborn CN",
   "InternalName": "ZodiacBuddyReborn",
-  "Description": "Automates various steps of the ARR Relic Quests",
+  "Description": "辅助制作黄道武器，支持从黄道文书跳转到任务地点或打开副本。国服版修复了理符任务菜单、任务对象及危命任务目标识别。界面仍以英文为主。\n\n沿用上游光加成服务，报告加成时会发送角色 ContentID、数据中心、服务器、副本区域编号和检测时间。",
+  "RepoUrl": "https://github.com/pearl-eye/ZodiacBuddyReborn",
   "ApplicableVersion": "any",
   "DalamudApiLevel": 15,
   "TestingDalamudApiLevel": 15,
   "Tags": [
     "Automatic",
-    "Relics"
+    "Relics",
+    "黄道武器",
+    "国服"
   ],
   "CategoryTags": [
     "Utility"
   ],
   "IsTestingExclusive": false,
   "IconUrl": "https://raw.githubusercontent.com/FFXIV-CombatReborn/RebornAssets/main/IconAssets/ZBR_Icon.png",
-  "Punchline": "Finally a reason to open your Relic Book on purpose!",
+  "Punchline": "黄道武器制作辅助，适配国服黄道文书的理符任务与危命任务。",
   "AcceptsFeedback": true
 }

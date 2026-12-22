@@ -146,7 +146,7 @@ internal static class FateTravelPlanner
             aetheryteId = unlocked.AetheryteId;
             var resolvedName = row.PlaceName.IsValid ? row.PlaceName.Value.Name.ExtractText() : string.Empty;
             aetheryteName = string.IsNullOrWhiteSpace(resolvedName)
-                ? $"Aetheryte {unlocked.AetheryteId}"
+                ? $"以太之光 {unlocked.AetheryteId}"
                 : resolvedName;
             aetherytePosition = position;
             postTeleportDistance = distance;

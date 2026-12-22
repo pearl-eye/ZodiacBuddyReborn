@@ -211,7 +211,7 @@ internal sealed class FateTerrainRecoveryController
         recoveryDestination = destination;
         state = RecoveryState.WaitingForBossModPause;
         stateDeadline = now.AddSeconds(PauseSettleSeconds);
-        Status = $"Tactical progress stalled; pausing BossMod before vnav recovery toward {FormatPosition(destination)}.";
+        Status = $"走位受阻，正在暂停 BossMod，准备由 vnav 前往 {FormatPosition(destination)} 脱困。";
         Service.PluginLog.Verbose($"[ZodiacBuddy/FATE] Terrain recovery starting for target {targetId}; source={stallIntentSource}.");
     }
 
@@ -260,7 +260,7 @@ internal sealed class FateTerrainRecoveryController
             recoveryStartedAt = now;
             stateDeadline = now.AddSeconds(RecoveryTimeoutSeconds);
             state = RecoveryState.Pathfinding;
-            Status = $"vnav terrain recovery pathfinding toward BossMod destination {FormatPosition(recoveryDestination)}.";
+            Status = $"vnav 正在规划前往 BossMod 目标点 {FormatPosition(recoveryDestination)} 的脱困路线。";
         }
         catch (Exception exception)
         {
@@ -301,7 +301,7 @@ internal sealed class FateTerrainRecoveryController
             recoveryStartPosition = playerPosition;
             recoveryStartedAt = now;
             state = RecoveryState.Recovering;
-            Status = $"vnav terrain recovery active toward BossMod destination {FormatPosition(recoveryDestination)}.";
+            Status = $"vnav 正在前往 BossMod 目标点 {FormatPosition(recoveryDestination)} 脱困。";
         }
         catch (Exception exception)
         {
@@ -342,7 +342,7 @@ internal sealed class FateTerrainRecoveryController
             StopOwnedVnavActivity();
         state = RecoveryState.StoppingVnav;
         stateDeadline = now.AddSeconds(StopRetrySeconds);
-        Status = "Stopping vnav terrain recovery before returning movement to BossMod.";
+        Status = "正在停止 vnav 脱困，将移动控制交还 BossMod。";
     }
 
     private void TickStoppingVnav(BossModTacticalMovementLease tacticalMovement, Vector3 playerPosition)

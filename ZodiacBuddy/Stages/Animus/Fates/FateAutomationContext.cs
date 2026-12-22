@@ -9,7 +9,7 @@ namespace ZodiacBuddy.Stages.Animus;
 internal sealed class FateAutomationContext
 {
     internal FateAutomationState AutomationState = FateAutomationState.Idle;
-    internal string AutomationStatus = "Idle";
+    internal string AutomationStatus = "空闲";
     internal FateExecutionRequest Request;
     internal FateExecutionResult RuntimeResult = FateExecutionResult.None;
     internal FateExecutionResult FinalResult = FateExecutionResult.None;

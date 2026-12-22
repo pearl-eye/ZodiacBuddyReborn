@@ -74,10 +74,10 @@ internal partial class AnimusManager
                 _fateContext.ResidualLoggedTargetId = 0;
                 RequestFateRotationSolverStop("waiting for a valid residual aggro target");
                 _fateContext.AutomationStatus = _fateContext.PostCombatOutcome == FatePostCombatOutcome.Preempted
-                    ? "Yielding filler combat; waiting for remaining aggro to clear without chasing filler actors."
+                    ? "正在退出当前任务，等待脱战，不追击敌人。"
                     : ignoredFormerFateEnemies > 0
-                        ? $"Waiting for {ignoredFormerFateEnemies} former FATE mob(s) to disengage without pursuing them."
-                        : "Waiting for residual combat to clear before resuming FATE automation.";
+                        ? $"等待上个危命任务的 {ignoredFormerFateEnemies} 个敌人脱战，不追击。"
+                        : "等待脱战后继续执行危命任务。";
                 if (ignoredFormerFateEnemies > 0 && EzThrottler.Throttle($"ZBR_FateResidualFormer_{_fateContext.WorkingFateId}", 2000))
                     Service.PluginLog.Verbose($"[ZodiacBuddy/FATE] Ignoring {ignoredFormerFateEnemies} departing former FATE mob(s); stillTaggedWithEndedFate={formerStillTagged}.");
                 return;
@@ -104,15 +104,15 @@ internal partial class AnimusManager
             if (allowPursuit && distance > FateCombatEngageDistance)
             {
                 EnsureResidualAggroNavigation(target);
-                _fateContext.AutomationStatus = $"Closing on residual attacker {target.Name.TextValue} ({distance:F1}y).";
+                _fateContext.AutomationStatus = $"正在接近剩余敌人{target.Name.TextValue}（距离 {distance:F1} 米）。";
                 return;
             }
 
             if (_fateContext.NavigationIntent == FateNavigationIntent.ResidualAggro)
                 StopFateOwnedNavigation();
             _fateContext.AutomationStatus = allowPursuit
-                ? $"Clearing residual attacker {target.Name.TextValue}."
-                : $"Holding position while former FATE enemy {target.Name.TextValue} disengages.";
+                ? $"正在清理剩余敌人{target.Name.TextValue}。"
+                : $"原地等待上个危命任务的敌人{target.Name.TextValue}脱战。";
             return;
         }
 
@@ -126,7 +126,7 @@ internal partial class AnimusManager
             && TryGetFate(_fateContext.WorkingFateId, out var settlingFate)
             && settlingFate.State == DalamudFateState.Ending)
         {
-            _fateContext.AutomationStatus = $"{FateMetadata.GetName(_fateContext.WorkingFateId)} residual combat is clear; waiting for the FATE to finalize.";
+            _fateContext.AutomationStatus = $"“{FateMetadata.GetName(_fateContext.WorkingFateId)}”的战斗已结束，等待任务结算。";
             return;
         }
 
@@ -242,11 +242,11 @@ internal partial class AnimusManager
                 FinishTargetFate();
                 return;
             case FatePostCombatOutcome.TargetFailed:
-                FinishFateAutomation(FateAutomationState.Failed, FateExecutionResultKind.EndedOrFailed, $"FATE {_fateContext.Request.Name} disappeared without completion evidence.");
+                FinishFateAutomation(FateAutomationState.Failed, FateExecutionResultKind.EndedOrFailed, $"危命任务“{_fateContext.Request.Name}”已消失，未能确认完成。");
                 return;
             case FatePostCombatOutcome.Preempted:
                 var status = string.IsNullOrWhiteSpace(_fateContext.DeferredTerminalStatus)
-                    ? "Experimental filler preempted after immediate combat cleared."
+                    ? "战斗已结束，已中断临时危命任务。"
                     : _fateContext.DeferredTerminalStatus;
                 FinishFateAutomation(FateAutomationState.Preempted, FateExecutionResultKind.Preempted, status);
                 return;
@@ -266,7 +266,7 @@ internal partial class AnimusManager
         _fateContext.WorkingFateCompletionObserved = false;
         _fateContext.WorkingFateMissingSince = DateTime.MinValue;
         _fateContext.AutomationState = FateAutomationState.Resolving;
-        _fateContext.AutomationStatus = $"Prerequisite {FateMetadata.GetName(prerequisite)} ended without completion evidence; waiting for another attempt.";
+        _fateContext.AutomationStatus = $"前置任务“{FateMetadata.GetName(prerequisite)}”已结束，未能确认完成，等待下次机会。";
         Service.PluginLog.Warning($"[ZodiacBuddy/FATE] Prerequisite FateId={prerequisite} disappeared without reaching 100%/Ending; it will not be treated as completed.");
     }
     private void FinishPrerequisiteFate()
@@ -281,7 +281,7 @@ internal partial class AnimusManager
         _fateContext.WorkingFateCompletionObserved = false;
         _fateContext.WorkingFateMissingSince = DateTime.MinValue;
         _fateContext.AutomationState = FateAutomationState.Resolving;
-        _fateContext.AutomationStatus = $"Prerequisite {FateMetadata.GetName(completedPrerequisite)} ended; waiting for {_fateContext.Request.Name}.";
+        _fateContext.AutomationStatus = $"前置任务“{FateMetadata.GetName(completedPrerequisite)}”已结束，等待“{_fateContext.Request.Name}”出现。";
         Service.PluginLog.Verbose($"[ZodiacBuddy/FATE] Prerequisite FateId={completedPrerequisite} ended; target FateId={_fateContext.Request.FateId} remains authoritative.");
     }
     private void FinishTargetFate()
@@ -298,31 +298,31 @@ internal partial class AnimusManager
         if (!_fateContext.HasBookTarget)
         {
             if (_fateContext.TargetObservedRunning && _fateContext.TargetParticipated && completionObserved)
-                CompleteFateAutomation($"FATE {_fateContext.Request.Name} ended after ZBR entered and participated in it.");
+                CompleteFateAutomation($"已参加危命任务“{_fateContext.Request.Name}”，任务现已结束。");
             else
-                FinishFateAutomation(FateAutomationState.Failed, FateExecutionResultKind.EndedOrFailed, $"FATE {_fateContext.Request.Name} ended without confirmed participation/completion evidence.");
+                FinishFateAutomation(FateAutomationState.Failed, FateExecutionResultKind.EndedOrFailed, $"危命任务“{_fateContext.Request.Name}”已结束，未能确认参战或完成。");
             return;
         }
 
         _fateContext.RuntimeResult = new FateExecutionResult(
             FateExecutionResultKind.Completed,
             _fateContext.Request.FateId,
-            $"Runtime completion confirmed for {_fateContext.Request.Name}; awaiting exact book credit.",
+            $"已确认完成“{_fateContext.Request.Name}”，等待文书记录。",
             DateTime.Now);
         _fateContext.AutomationState = FateAutomationState.AwaitingExternalConfirmation;
         _fateContext.CreditDeadline = DateTime.Now.AddSeconds(FateBookCreditWaitSeconds);
-        _fateContext.AutomationStatus = $"{_fateContext.Request.Name} ended; runtime completion confirmed, waiting for the book slot to credit.";
+        _fateContext.AutomationStatus = $"“{_fateContext.Request.Name}”已结束并确认完成，等待文书记录。";
     }
     private void TickFateAwaitingExternalConfirmation()
     {
         if (IsActiveBookFateComplete())
         {
-            CompleteFateAutomation($"Book credit confirmed for {_fateContext.Request.Name}.");
+            CompleteFateAutomation($"“{_fateContext.Request.Name}”已计入文书。");
             return;
         }
 
         if (DateTime.Now >= _fateContext.CreditDeadline)
-            RetryFateLater($"{_fateContext.Request.Name} ended but book FATE slot {_fateContext.BookTarget.FateSlot + 1} did not credit within {FateBookCreditWaitSeconds} seconds; continuing the book and retrying this FATE on a later sweep.");
+            RetryFateLater($"“{_fateContext.Request.Name}”已结束，{FateBookCreditWaitSeconds} 秒后文书仍未记录第 {_fateContext.BookTarget.FateSlot + 1} 个危命任务。先继续执行文书，稍后重试。");
     }
     private unsafe bool IsActiveBookFateComplete()
     {

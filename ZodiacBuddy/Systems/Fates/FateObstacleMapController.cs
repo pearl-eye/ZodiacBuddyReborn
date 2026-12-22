@@ -133,7 +133,7 @@ internal sealed class FateObstacleMapController
         ownsTempMap = false;
         generationRequestOwned = false;
         state = ObstacleMapState.Idle;
-        Status = $"Recentering the local terrain map around the moving escort in {fateName} ({fateId}).";
+        Status = $"正在以“{fateName}”（{fateId}）中移动的护送对象为中心更新地形图。";
         Service.PluginLog.Verbose($"[ZodiacBuddy/FATE] Recentering Escort FateId={fateId} obstacle map after {displacement:F1}y movement.");
 
         _ = StartGeneration(
@@ -165,7 +165,7 @@ internal sealed class FateObstacleMapController
         ownsTempMap = false;
         generationRequestOwned = false;
         state = ObstacleMapState.FailedOpen;
-        Status = $"Local terrain map suppressed for FateId={workingFateId}; continuing without the ZBR temporary map.";
+        Status = $"已停用危命任务（{workingFateId}）的局部地形图，将继续执行。";
         Service.PluginLog.Warning($"[ZodiacBuddy/FATE] Obstacle map suppressed for FateId={workingFateId}: {reason}.");
         return true;
     }
@@ -228,7 +228,7 @@ internal sealed class FateObstacleMapController
         {
             generationRequestOwned = true;
             state = ObstacleMapState.Generating;
-            Status = $"Generating local terrain map for {fateName} ({fateId}).";
+            Status = $"正在为“{fateName}”（{fateId}）生成局部地形图。";
             Service.PluginLog.Verbose($"[ZodiacBuddy/FATE] Obstacle map requested for FateId={fateId}; seed={seedSource}, radius={generationRadius:F1}y.");
             return false;
         }
@@ -236,7 +236,7 @@ internal sealed class FateObstacleMapController
         if (BossModIPC.TryGetObstacleMapGenerationStatus(out var existingStatus) && !IsTerminal(existingStatus))
         {
             state = ObstacleMapState.WaitingForGenerator;
-            Status = $"Waiting for BMR obstacle-map generation before preparing {fateName} ({fateId}).";
+            Status = $"等待 BMR 生成障碍地图后再准备执行“{fateName}”（{fateId}）。";
             return false;
         }
 
@@ -264,7 +264,7 @@ internal sealed class FateObstacleMapController
         ownsTempMap = true;
         state = ObstacleMapState.Ready;
         var elapsedMs = Math.Max(0d, (now - generationStartedAt).TotalMilliseconds);
-        Status = $"Local terrain map ready for {fateName} ({workingFateId}).";
+        Status = $"“{fateName}”（{workingFateId}）的局部地形图已就绪。";
         Service.PluginLog.Verbose($"[ZodiacBuddy/FATE] Obstacle map ready for FateId={workingFateId} after {elapsedMs:F0}ms.");
         return true;
     }
@@ -314,7 +314,7 @@ internal sealed class FateObstacleMapController
     private bool FailOpen(string fateName, string reason)
     {
         state = ObstacleMapState.FailedOpen;
-        Status = $"Local terrain map unavailable for {fateName} ({workingFateId}); continuing with normal FATE recovery.";
+        Status = $"“{fateName}”（{workingFateId}）的局部地形图不可用，改用常规脱困方式。";
         Service.PluginLog.Warning($"[ZodiacBuddy/FATE] Obstacle map unavailable for FateId={workingFateId}: {reason}; continuing without it.");
         return true;
     }

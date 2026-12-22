@@ -101,11 +101,11 @@ internal static class FateMetadata
         {
             var row = Service.DataManager.GetExcelSheet<Fate>().GetRow(fateId);
             var name = row.Name.ExtractText();
-            return string.IsNullOrWhiteSpace(name) ? $"FATE {fateId}" : name;
+            return string.IsNullOrWhiteSpace(name) ? $"危命任务 {fateId}" : name;
         }
         catch
         {
-            return $"FATE {fateId}";
+            return $"危命任务 {fateId}";
         }
     }
 

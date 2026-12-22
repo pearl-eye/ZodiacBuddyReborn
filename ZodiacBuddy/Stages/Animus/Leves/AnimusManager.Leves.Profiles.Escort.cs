@@ -33,7 +33,7 @@ internal partial class AnimusManager
     {
         if (!IsLeveAccepted(_leveContext.AutomationTarget.LeveId, out var work))
         {
-            FailLeveAutomation($"LeveId={_leveContext.AutomationTarget.LeveId} disappeared while active.");
+            FailLeveAutomation($"执行中的理符任务（编号 {_leveContext.AutomationTarget.LeveId}）已消失。");
             return;
         }
 
@@ -44,7 +44,7 @@ internal partial class AnimusManager
         if (escort == null)
         {
             StopLeveRotationSolver("waiting for the escort objective actor");
-            _leveContext.AutomationStatus = "Waiting for the 71244-tagged friendly escort actor to load.";
+            _leveContext.AutomationStatus = "等待带有 71244 标记的护送对象出现。";
             return;
         }
 
@@ -72,7 +72,7 @@ internal partial class AnimusManager
             TargetSystem.Instance()->Target = (GameObject*)threat.Address;
             StartLeveRotationSolver();
             var distance = Player.Object == null ? 0f : Vector3.Distance(Player.Object.Position, threat.Position);
-            _leveContext.AutomationStatus = $"Protecting {escort.Name.TextValue} from {threat.Name.TextValue} at {distance:F1}y.";
+            _leveContext.AutomationStatus = $"正在保护{escort.Name.TextValue}，拦截 {distance:F1} 米外的{threat.Name.TextValue}。";
             if (distance > LeveEnemyApproachDistance && _restartNavigation == null && !VNavmesh.Path.IsRunning() && !VNavmesh.Nav.PathfindInProgress())
             {
                 _leveContext.FieldNavigationDestination = threat.Position;
@@ -102,7 +102,7 @@ internal partial class AnimusManager
                 _automationRun.ReplaceNavigation();
                 ClearLeveNavigationResult();
                 _leveContext.EscortLeadNavigationActive = false;
-                _leveContext.AutomationStatus = $"Reached {distanceToEscort:F1}y lead over {escort.Name.TextValue}; stopping to beckon.";
+                _leveContext.AutomationStatus = $"已领先{escort.Name.TextValue} {distanceToEscort:F1} 米，停下招手示意。";
             }
             return;
         }
@@ -112,15 +112,15 @@ internal partial class AnimusManager
 
         if (distanceToEscort > LeveEscortBeckonDistance)
         {
-            _leveContext.AutomationStatus = $"Escort is {distanceToEscort:F1}y away; moving back into beckon range.";
-            EnsureLeveFieldNavigation(escort.Position, NavigationPurpose.TargetFollow, "escort catch-up");
+            _leveContext.AutomationStatus = $"距离护送对象 {distanceToEscort:F1} 米，正在返回招手范围内。";
+            EnsureLeveFieldNavigation(escort.Position, NavigationPurpose.TargetFollow, "护送对象");
             return;
         }
 
         var goal = ResolveLeveEscortGoal(escort);
         if (goal is not Vector3 destination)
         {
-            _leveContext.AutomationStatus = $"Near {escort.Name.TextValue}; waiting for the escort destination marker.";
+            _leveContext.AutomationStatus = $"已到达{escort.Name.TextValue}附近，等待护送终点标记出现。";
             TryBeckonLeveEscort(escort);
             return;
         }
@@ -140,11 +140,11 @@ internal partial class AnimusManager
             var finishSettleMs = (DateTime.Now - _leveContext.EscortFinishReachedAt).TotalMilliseconds;
             if (finishSettleMs < LeveEscortFinishSettleMs)
             {
-                _leveContext.AutomationStatus = $"{escort.Name.TextValue} is at the destination; waiting for the game to register completion.";
+                _leveContext.AutomationStatus = $"{escort.Name.TextValue}已到达终点，等待游戏确认完成。";
                 return;
             }
 
-            _leveContext.AutomationStatus = $"Escort finish has not registered after {LeveEscortFinishSettleMs / 1000}s; trying one recovery beckon.";
+            _leveContext.AutomationStatus = $"{LeveEscortFinishSettleMs / 1000} 秒后仍未确认护送完成，再次尝试招手。";
             if (TryBeckonLeveEscort(escort))
                 _leveContext.EscortFinishReachedAt = DateTime.Now;
             return;
@@ -153,34 +153,34 @@ internal partial class AnimusManager
         _leveContext.EscortFinishReachedAt = DateTime.MinValue;
         if (playerToGoal <= LeveMarkerArrivalDistance)
         {
-            _leveContext.AutomationStatus = $"At the escort finish; beckoning {escort.Name.TextValue} through the destination.";
+            _leveContext.AutomationStatus = $"已到达终点，正在招手引导{escort.Name.TextValue}通过终点。";
             TryBeckonLeveEscort(escort);
             return;
         }
 
         if (IsLeveEscortMoving(escort))
         {
-            _leveContext.AutomationStatus = $"Waiting for {escort.Name.TextValue} to finish moving before the next escort leg.";
+            _leveContext.AutomationStatus = $"等待{escort.Name.TextValue}停止移动后继续引导。";
             return;
         }
 
         if (distanceToEscort >= LeveEscortLeadDistance)
         {
-            _leveContext.AutomationStatus = $"Holding about {distanceToEscort:F1}y ahead of {escort.Name.TextValue}; beckoning it forward.";
+            _leveContext.AutomationStatus = $"在{escort.Name.TextValue}前方约 {distanceToEscort:F1} 米处招手示意。";
             TryBeckonLeveEscort(escort);
             return;
         }
 
         if (_leveContext.LastBeckonAt != DateTime.MinValue && distanceToEscort > LeveEscortCatchupDistance)
         {
-            _leveContext.AutomationStatus = $"{escort.Name.TextValue} stopped {distanceToEscort:F1}y away; beckoning it closer before continuing.";
+            _leveContext.AutomationStatus = $"{escort.Name.TextValue}停在 {distanceToEscort:F1} 米外，招手示意其靠近后继续。";
             TryBeckonLeveEscort(escort);
             return;
         }
 
         _leveContext.FieldNavigationDestination = destination;
         _leveContext.EscortLeadNavigationActive = true;
-        _leveContext.AutomationStatus = $"Following a full ground path toward the escort destination until about {LeveEscortLeadDistance:F0}y ahead of {escort.Name.TextValue}.";
+        _leveContext.AutomationStatus = $"沿地面路线前往终点，直到领先{escort.Name.TextValue}约 {LeveEscortLeadDistance:F0} 米。";
         if (!StartSimpleMove(destination, false, HandleLeveEscortLeadNavigationResult, NavigationPurpose.LeveMapFlagTravel, NavigationRestartPolicy.WalkAfterUnstuck))
         {
             _leveContext.EscortLeadNavigationActive = false;
@@ -193,11 +193,11 @@ internal partial class AnimusManager
         ClearLeveNavigationResult();
         if (result == AnimusNavigationResult.Arrived)
         {
-            _leveContext.AutomationStatus = "Reached the escort path endpoint; waiting to beckon the escort through the finish.";
+            _leveContext.AutomationStatus = "已到达路线终点，等待招手引导护送对象通过终点。";
             return;
         }
         if (result != AnimusNavigationResult.Cancelled)
-            _leveContext.AutomationStatus = $"Escort lead navigation ended with {result}; recalculating from the escort's current position.";
+            _leveContext.AutomationStatus = $"引导路线导航结束（{result.DisplayName()}），正在根据护送对象的位置重新规划。";
     }
     private unsafe IBattleNpc? GetLeveEscortActor()
     {
@@ -382,7 +382,7 @@ internal partial class AnimusManager
     {
         ClearLeveNavigationResult();
         if (result is not (AnimusNavigationResult.Arrived or AnimusNavigationResult.Cancelled))
-            _leveContext.AutomationStatus = $"Objective-target navigation ended with {result}; rescanning.";
+            _leveContext.AutomationStatus = $"目标导航结束（{result.DisplayName()}），正在重新搜索。";
     }
     private void HandleLeveMarkerNavigationResult(AnimusNavigationResult result)
     {
@@ -397,7 +397,7 @@ internal partial class AnimusManager
         if (result != AnimusNavigationResult.Cancelled)
         {
             _leveContext.NextMarkerSweepAt = DateTime.Now.AddMilliseconds(LeveMarkerRetryPauseMs);
-            _leveContext.AutomationStatus = $"Marker navigation ended with {result}; rescanning after a short pause.";
+            _leveContext.AutomationStatus = $"标记导航结束（{result.DisplayName()}），稍后重新搜索。";
         }
     }
 }

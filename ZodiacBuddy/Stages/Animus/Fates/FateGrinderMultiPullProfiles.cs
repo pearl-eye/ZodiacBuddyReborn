@@ -82,7 +82,7 @@ internal static class FateGrinderMultiPullProfiles
                 return job.Abbreviation;
         }
 
-        return classJobId == 0 ? "?" : $"Job {classJobId}";
+        return classJobId == 0 ? "未知职业" : $"职业 {classJobId}";
     }
 
     internal static void SetPackSize(FateGrinderConfiguration config, uint classJobId, int packSize)

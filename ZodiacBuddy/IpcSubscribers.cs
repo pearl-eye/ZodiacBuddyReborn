@@ -277,7 +277,7 @@ internal static class RSRIPC
             return false;
         if (!bool.TryParse(ignoreNonFateRaw, out var ignoreNonFate))
         {
-            error = $"RSR IgnoreNonFateInFate returned unexpected value '{ignoreNonFateRaw}'.";
+            error = $"RSR 的 IgnoreNonFateInFate 返回了异常值“{ignoreNonFateRaw}”。";
             return false;
         }
 
@@ -285,7 +285,7 @@ internal static class RSRIPC
             return false;
         if (!bool.TryParse(forlornPriorityRaw, out var forlornPriority))
         {
-            error = $"RSR ForlornPriority returned unexpected value '{forlornPriorityRaw}'.";
+            error = $"RSR 的 ForlornPriority 返回了异常值“{forlornPriorityRaw}”。";
             return false;
         }
 
@@ -314,7 +314,7 @@ internal static class RSRIPC
             }
             if (serviceType == null)
             {
-                error = "Could not locate RSR's configuration service type.";
+                error = "找不到 RSR 的配置服务类型。";
                 return false;
             }
 
@@ -322,7 +322,7 @@ internal static class RSRIPC
             configuration = configProperty?.GetValue(null)!;
             if (configuration == null)
             {
-                error = "Could not read RSR's live configuration object.";
+                error = "无法读取 RSR 当前的配置对象。";
                 return false;
             }
 
@@ -330,7 +330,7 @@ internal static class RSRIPC
         }
         catch (Exception exception)
         {
-            error = $"Could not inspect RSR settings: {exception.Message}";
+            error = $"无法检查 RSR 设置（{exception.Message}）。";
             return false;
         }
     }
@@ -348,7 +348,7 @@ internal static class RSRIPC
                 BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
             if (installedProperty?.GetValue(pluginManager) is not System.Collections.IEnumerable installedPlugins)
             {
-                error = "Could not inspect Dalamud's installed plugin list.";
+                error = "无法读取卫月已安装的插件列表。";
                 return false;
             }
 
@@ -370,7 +370,7 @@ internal static class RSRIPC
                     BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
                 if (loadedProperty?.GetValue(installed) is bool isLoaded && !isLoaded)
                 {
-                    error = $"{internalName} is installed but not loaded.";
+                    error = $"{internalName} 已安装但未加载。";
                     return false;
                 }
 
@@ -387,16 +387,16 @@ internal static class RSRIPC
                     }
                 }
 
-                error = $"{internalName} is loaded but its plugin instance could not be read.";
+                error = $"{internalName} 已加载，但无法读取插件实例。";
                 return false;
             }
 
-            error = $"{internalName} is not installed or loaded.";
+            error = $"{internalName} 未安装或未加载。";
             return false;
         }
         catch (Exception exception)
         {
-            error = $"Could not inspect {internalName} through Dalamud's plugin manager: {exception.Message}";
+            error = $"无法通过卫月插件管理器检查 {internalName}（{exception.Message}）。";
             return false;
         }
     }
@@ -411,7 +411,7 @@ internal static class RSRIPC
             var raw = property?.GetValue(configuration);
             if (raw == null)
             {
-                error = $"Could not read RSR setting '{propertyName}'.";
+                error = $"无法读取 RSR 设置“{propertyName}”。";
                 return false;
             }
 
@@ -420,7 +420,7 @@ internal static class RSRIPC
         }
         catch (Exception exception)
         {
-            error = $"Could not read RSR setting '{propertyName}': {exception.Message}";
+            error = $"无法读取 RSR 设置“{propertyName}”（{exception.Message}）。";
             return false;
         }
     }

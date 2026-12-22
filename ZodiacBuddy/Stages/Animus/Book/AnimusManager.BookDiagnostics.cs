@@ -117,9 +117,15 @@ internal partial class AnimusManager
         if (_bookState.CurrentObjectiveKind == BookObjectiveKind.None)
             return string.Empty;
 
-        if (_bookState.CurrentLeveReroll)
-            return $"Leve reroll: {_bookState.CurrentObjective?.Name ?? string.Empty}";
-
-        return $"{_bookState.CurrentObjectiveKind}: {_bookState.CurrentObjective?.Name ?? string.Empty}";
+        var kind = _bookState.CurrentObjectiveKind switch
+        {
+            BookObjectiveKind.Enemy => "讨伐",
+            BookObjectiveKind.Dungeon => "副本",
+            BookObjectiveKind.Fate => "危命任务",
+            BookObjectiveKind.Leve when _bookState.CurrentLeveReroll => "刷新理符列表",
+            BookObjectiveKind.Leve => "理符任务",
+            _ => "其他",
+        };
+        return $"{kind} - {_bookState.CurrentObjective?.Name}";
     }
 }

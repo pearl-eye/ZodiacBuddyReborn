@@ -133,12 +133,12 @@ internal sealed class FateAutomationController
         Context.AutomationState = FateAutomationState.Idle;
         Context.AutomationStatus = request.Purpose switch
         {
-            FateExecutionPurpose.RequiredObjective => $"Starting book FATE {request.Name} ({request.FateId}).",
-            FateExecutionPurpose.DebugTarget => $"Debug run starting for {request.Name} ({request.FateId}).",
-            FateExecutionPurpose.Filler => $"Book filler run starting for {request.Name} ({request.FateId}).",
-            FateExecutionPurpose.GeneralGrinder => $"General grinder starting {request.Name} ({request.FateId}).",
-            FateExecutionPurpose.DebugFiller => $"Debug grinder starting {request.Name} ({request.FateId}).",
-            _ => $"Starting FATE {request.Name} ({request.FateId}).",
+            FateExecutionPurpose.RequiredObjective => $"开始执行文书危命任务“{request.Name}”（{request.FateId}）。",
+            FateExecutionPurpose.DebugTarget => $"开始测试“{request.Name}”（{request.FateId}）。",
+            FateExecutionPurpose.Filler => $"开始执行临时危命任务“{request.Name}”（{request.FateId}）。",
+            FateExecutionPurpose.GeneralGrinder => $"开始连刷“{request.Name}”（{request.FateId}）。",
+            FateExecutionPurpose.DebugFiller => $"开始连刷测试“{request.Name}”（{request.FateId}）。",
+            _ => $"开始执行危命任务“{request.Name}”（{request.FateId}）。",
         };
     }
 
@@ -236,7 +236,7 @@ internal sealed class FateAutomationController
         if (cancelled && hadRun && Context.AutomationState is not (FateAutomationState.Completed or FateAutomationState.Unavailable or FateAutomationState.RetryLater or FateAutomationState.Failed or FateAutomationState.Preempted))
         {
             Context.AutomationState = FateAutomationState.Cancelled;
-            Context.AutomationStatus = "FATE automation cancelled.";
+            Context.AutomationStatus = "已取消自动执行危命任务。";
             Context.FinalResult = new FateExecutionResult(FateExecutionResultKind.Cancelled, Context.Request.FateId, Context.AutomationStatus, DateTime.Now);
             if (Context.RuntimeResult.Kind == FateExecutionResultKind.None)
                 Context.RuntimeResult = Context.FinalResult;

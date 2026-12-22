@@ -34,13 +34,13 @@ internal partial class AnimusManager
             return;
 
         _leveContext.AutomationState = LeveAutomationState.Acquiring;
-        _leveContext.AutomationStatus = $"At {GetLeveIssuerName(_leveContext.AutomationTarget.Issuer)}; acquiring exact LeveId={_leveContext.AutomationTarget.LeveId}.";
+        _leveContext.AutomationStatus = $"已到达{GetLeveIssuerName(_leveContext.AutomationTarget.Issuer)}处，正在接取指定理符（编号 {_leveContext.AutomationTarget.LeveId}）。";
     }
     private unsafe void DriveLeveStartTravel()
     {
         if (!IsLeveAccepted(_leveContext.AutomationTarget.LeveId, out _))
         {
-            FailLeveAutomation($"LeveId={_leveContext.AutomationTarget.LeveId} disappeared before initiation.");
+            FailLeveAutomation($"理符任务（编号 {_leveContext.AutomationTarget.LeveId}）在开始前已消失。");
             return;
         }
 
@@ -51,7 +51,7 @@ internal partial class AnimusManager
                 _leveContext.StartAwaitingDismount = false;
                 _leveContext.StartDismountRequestedAt = DateTime.MinValue;
                 _leveContext.AutomationState = LeveAutomationState.Initiating;
-                _leveContext.AutomationStatus = "At the leve start marker and dismounted; opening the exact journal entry.";
+                _leveContext.AutomationStatus = "已在起始标记处下坐骑，正在打开任务日志。";
                 return;
             }
 
@@ -72,7 +72,7 @@ internal partial class AnimusManager
         var rawMarker = GetExactLeveMarkers(_leveContext.AutomationTarget).OrderBy(position => Player.Object == null ? 0f : Vector3.Distance(Player.Object.Position, position)).FirstOrDefault();
         if (rawMarker == Vector3.Zero)
         {
-            _leveContext.AutomationStatus = "Waiting for the exact leve start marker.";
+            _leveContext.AutomationStatus = "等待理符任务的起始标记出现。";
             return;
         }
 
@@ -90,12 +90,12 @@ internal partial class AnimusManager
             if (actionManager->GetActionStatus(ActionType.GeneralAction, rouletteId) == 0
                 && actionManager->UseAction(ActionType.GeneralAction, rouletteId))
             {
-                _leveContext.AutomationStatus = $"Start marker is {distance:F1}y away; mounting before flight.";
+                _leveContext.AutomationStatus = $"距离起始标记 {distance:F1} 米，正在骑乘坐骑准备起飞。";
             }
             return;
         }
 
-        _leveContext.AutomationStatus = $"Moving to exact start marker at ({marker.X:F1}, {marker.Y:F1}, {marker.Z:F1}) by {(shouldFly ? "flight" : "ground")}.";
+        _leveContext.AutomationStatus = $"正在{(shouldFly ? "飞行" : "沿地面")}前往起始标记（{marker.X:F1}, {marker.Y:F1}, {marker.Z:F1}）。";
         _leveContext.FieldNavigationDestination = marker;
         var restartPolicy = shouldFly ? NavigationRestartPolicy.PreserveFlight : NavigationRestartPolicy.WalkAfterUnstuck;
         if (!StartSimpleMove(marker, shouldFly, HandleLeveStartNavigationResult, NavigationPurpose.LeveMapFlagTravel, restartPolicy))
@@ -123,7 +123,7 @@ internal partial class AnimusManager
             return;
         if (result != AnimusNavigationResult.Arrived)
         {
-            _leveContext.AutomationStatus = $"Start-marker navigation ended with {result}; retrying.";
+            _leveContext.AutomationStatus = $"起始标记导航结束（{result.DisplayName()}），正在重试。";
             return;
         }
 
@@ -131,19 +131,19 @@ internal partial class AnimusManager
         {
             _leveContext.StartAwaitingDismount = true;
             _leveContext.StartDismountRequestedAt = DateTime.Now;
-            _leveContext.AutomationStatus = "At the leve start marker; dismounting before initiation.";
+            _leveContext.AutomationStatus = "已到达起始标记，正在下坐骑。";
             EnqueueDismount();
             return;
         }
 
         _leveContext.AutomationState = LeveAutomationState.Initiating;
-        _leveContext.AutomationStatus = "At the leve start marker; opening the exact journal entry.";
+        _leveContext.AutomationStatus = "已到达起始标记，正在打开任务日志。";
     }
     private void RecoverLeveStartLanding()
     {
         if (_leveContext.StartLandingRecoveryAttempts >= LeveStartLandingRecoveryMaxAttempts)
         {
-            FailLeveAutomation($"Could not find a landable position near the start marker for LeveId={_leveContext.AutomationTarget.LeveId} after {LeveStartLandingRecoveryMaxAttempts} recovery attempts.");
+            FailLeveAutomation($"尝试 {LeveStartLandingRecoveryMaxAttempts} 次后，仍未在理符任务（编号 {_leveContext.AutomationTarget.LeveId}）的起始标记附近找到可降落的位置。");
             return;
         }
 
@@ -162,7 +162,7 @@ internal partial class AnimusManager
 
         _leveContext.FieldNavigationDestination = destination;
         _leveContext.StartDismountRequestedAt = DateTime.Now;
-        _leveContext.AutomationStatus = $"Dismount blocked at start marker; moving to nearby landable ground (recovery {attempt + 1}/{LeveStartLandingRecoveryMaxAttempts}).";
+        _leveContext.AutomationStatus = $"起始标记处无法下坐骑，正在前往附近可降落的位置（{attempt + 1}/{LeveStartLandingRecoveryMaxAttempts}）。";
         if (!StartSimpleMove(destination, true, HandleLeveStartLandingRecoveryNavigationResult, NavigationPurpose.LeveMapFlagTravel, NavigationRestartPolicy.PreserveFlight))
             _leveContext.FieldNavigationDestination = null;
     }
@@ -174,13 +174,13 @@ internal partial class AnimusManager
         if (result != AnimusNavigationResult.Arrived)
         {
             _leveContext.StartDismountRequestedAt = DateTime.Now.AddMilliseconds(-LeveStartDismountRecoveryMs);
-            _leveContext.AutomationStatus = $"Landing recovery ended with {result}; trying another nearby ground point.";
+            _leveContext.AutomationStatus = $"降落尝试结束（{result.DisplayName()}），正在寻找其他降落点。";
             Service.PluginLog.Verbose($"[ZodiacBuddy/LEVE] Start landing recovery {result}; retrying.");
             return;
         }
 
         _leveContext.StartDismountRequestedAt = DateTime.Now;
-        _leveContext.AutomationStatus = "Reached nearby walkable ground; retrying dismount before initiation.";
+        _leveContext.AutomationStatus = "已到达可通行的地面，正在尝试下坐骑并开始任务。";
         EnqueueDismount();
     }
     private static Vector3? ResolveLeveLandingRecoveryPoint(Vector3 playerPosition, Vector3 landingAnchor, int attempt)
@@ -200,7 +200,7 @@ internal partial class AnimusManager
     {
         if (_leveContext.IssuerLandingRecoveryAttempts >= LeveIssuerLandingRecoveryMaxAttempts)
         {
-            FailLeveAutomation($"Could not find a landable position near {GetLeveIssuerName(_leveContext.AutomationTarget.Issuer)} for LeveId={_leveContext.AutomationTarget.LeveId} after {LeveIssuerLandingRecoveryMaxAttempts} recovery attempts.");
+            FailLeveAutomation($"理符任务（编号 {_leveContext.AutomationTarget.LeveId}）已尝试降落 {LeveIssuerLandingRecoveryMaxAttempts} 次，仍未在{GetLeveIssuerName(_leveContext.AutomationTarget.Issuer)}附近找到可降落的位置。");
             return true;
         }
 
@@ -220,7 +220,7 @@ internal partial class AnimusManager
         }
 
         _leveContext.IssuerDismountRequestedAt = DateTime.Now;
-        _leveContext.AutomationStatus = $"Dismount blocked near issuer; moving to nearby landable ground (recovery {attempt + 1}/{LeveIssuerLandingRecoveryMaxAttempts}).";
+        _leveContext.AutomationStatus = $"理符发行人附近无法下坐骑，正在寻找降落点（{attempt + 1}/{LeveIssuerLandingRecoveryMaxAttempts}）。";
         if (StartSimpleMove(destination, true, HandleLeveIssuerLandingRecoveryNavigationResult, NavigationPurpose.LeveMapFlagTravel, NavigationRestartPolicy.PreserveFlight))
             return true;
 
@@ -322,7 +322,7 @@ internal partial class AnimusManager
         if (_restartNavigation != null || VNavmesh.Path.IsRunning() || VNavmesh.Nav.PathfindInProgress())
             return;
         _leveContext.FieldNavigationDestination = destination;
-        _leveContext.AutomationStatus = $"Navigating for {reason}.";
+        _leveContext.AutomationStatus = $"正在前往{reason}。";
         if (!StartSimpleMove(destination, false, HandleLeveObjectiveNavigationResult, purpose, NavigationRestartPolicy.WalkAfterUnstuck))
             _leveContext.FieldNavigationDestination = null;
     }
@@ -341,7 +341,7 @@ internal partial class AnimusManager
     {
         if (!_leveContext.VisitedMarkers.Any(visited => NavigationGeometry.HorizontalDistanceSquared(visited, marker) < LeveVisitedMarkerDistance * LeveVisitedMarkerDistance))
             _leveContext.VisitedMarkers.Add(marker);
-        _leveContext.AutomationStatus = $"Checked marker ({marker.X:F1}, {marker.Y:F1}, {marker.Z:F1}); no live objective here, moving on without waiting for the marker to disappear.";
+        _leveContext.AutomationStatus = $"标记（{marker.X:F1}, {marker.Y:F1}, {marker.Z:F1}）附近没有目标，继续前往下一处。";
         Service.PluginLog.Verbose($"[ZodiacBuddy/LEVE] Marker checked; {_leveContext.VisitedMarkers.Count} visited for LeveId={_leveContext.AutomationTarget.LeveId}.");
     }
     private void ClearLeveNavigationResult()

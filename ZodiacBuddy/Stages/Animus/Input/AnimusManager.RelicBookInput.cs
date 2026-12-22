@@ -83,25 +83,25 @@ internal partial class AnimusManager
         };
 
         var zoneName = !string.IsNullOrEmpty(selectedTarget.LocationName)
-            ? $"{selectedTarget.LocationName}, {selectedTarget.ZoneName}"
+            ? $"{selectedTarget.ZoneName}·{selectedTarget.LocationName}"
             : selectedTarget.ZoneName;
 
         {
             var sb = new SeStringBuilder()
-                .AddText("Target selected: ")
+                .AddText("已选择目标　")
                 .AddUiForeground(selectedTarget.Name, 62);
 
             if (selectedTarget is LeveObjectiveDefinition leveTarget)
-                sb.AddText($" from {leveTarget.Issuer}");
+                sb.AddText($"　委托人 {leveTarget.Issuer}");
 
-            sb.AddText($" in {zoneName}.");
+            sb.AddText($"　地点 {zoneName}");
 
             Service.Plugin.PrintStepProgress(sb.BuiltString);
         }
 
         if (Service.Configuration.BraveCopyTarget)
         {
-            Service.Plugin.PrintMessage($"Copied {selectedTarget.Name} to clipboard.");
+            Service.Plugin.PrintMessage($"已将“{selectedTarget.Name}”复制到剪贴板。");
             ImGui.SetClipboardText(selectedTarget.Name);
 
         }

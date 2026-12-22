@@ -19,7 +19,7 @@ public static class DebugTools {
                     
                 var sb = new SeStringBuilder()
 	                .AddUiForeground("[ZodiacBuddyReborn] ", 45)
-                    .Append($"Invalid territory id {bonusLightDuty.Key}");
+                    .Append($"无效的区域编号 {bonusLightDuty.Key}");
                     
                 Service.ChatGui.Print(new XivChatEntry {
                     Type = XivChatType.Echo,

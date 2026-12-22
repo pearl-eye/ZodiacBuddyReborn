@@ -44,7 +44,7 @@ internal partial class AnimusManager
         Service.PluginLog.Verbose($"[ZodiacBuddy/ENEMY] Selected {selectedTarget.Name} ({currentProgress}/3).");
         if (currentProgress >= 3)
         {
-            Service.Plugin.PrintStepProgress($"{selectedTarget.Name} is already complete in this book.");
+            Service.Plugin.PrintStepProgress($"本卷中的“{selectedTarget.Name}”已完成。");
             return false;
         }
 
@@ -88,7 +88,7 @@ internal partial class AnimusManager
         }
 
         BeginTravelTeleport(aetheryteId);
-        Service.Plugin.PrintStepProgress($"Teleporting to {selectedTarget.ZoneName} for Enemy: {selectedTarget.Name}.");
+        Service.Plugin.PrintStepProgress($"正在传送至{selectedTarget.ZoneName}，讨伐“{selectedTarget.Name}”。");
         StartTeleportWaiter();
         return true;
     }

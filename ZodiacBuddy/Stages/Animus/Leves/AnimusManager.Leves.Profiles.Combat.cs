@@ -32,7 +32,7 @@ internal partial class AnimusManager
     {
         if (!LeveExecutionProfiles.TryGet(_leveContext.AutomationTarget.LeveId, out var spec))
         {
-            FailLeveAutomation($"No execution profile is registered for LeveId={_leveContext.AutomationTarget.LeveId}.");
+            FailLeveAutomation($"尚未配置编号为 {_leveContext.AutomationTarget.LeveId} 的理符任务。");
             return;
         }
 
@@ -65,7 +65,7 @@ internal partial class AnimusManager
     {
         if (!IsLeveAccepted(_leveContext.AutomationTarget.LeveId, out var work))
         {
-            FailLeveAutomation($"LeveId={_leveContext.AutomationTarget.LeveId} disappeared while active.");
+            FailLeveAutomation($"执行中的理符任务（编号 {_leveContext.AutomationTarget.LeveId}）已消失。");
             return;
         }
 
@@ -89,7 +89,7 @@ internal partial class AnimusManager
                     ClearLeveNavigationResult();
                 }
 
-                _leveContext.AutomationStatus = "Minimum timed-cull objectives satisfied; waiting for the leve timer to expire.";
+                _leveContext.AutomationStatus = "已达到限时讨伐的最低要求，等待倒计时结束。";
                 if (!_leveContext.TimedCullWaiting)
                 {
                     _leveContext.TimedCullWaiting = true;
@@ -106,7 +106,7 @@ internal partial class AnimusManager
         }
         else if (_leveContext.TimedCullWaiting)
         {
-            _leveContext.AutomationStatus = "Timed-cull minimum was satisfied; waiting for objective state to refresh.";
+            _leveContext.AutomationStatus = "已达到限时讨伐的最低要求，等待目标状态更新。";
             return;
         }
 
@@ -151,14 +151,14 @@ internal partial class AnimusManager
     {
         if (!IsLeveAccepted(_leveContext.AutomationTarget.LeveId, out var work))
         {
-            FailLeveAutomation($"LeveId={_leveContext.AutomationTarget.LeveId} disappeared while active.");
+            FailLeveAutomation($"执行中的理符任务（编号 {_leveContext.AutomationTarget.LeveId}）已消失。");
             return;
         }
 
         if (TryBeginLeveReturn(work))
             return;
 
-        if (TryDriveLeveCombatTarget(GetBestLeveEnemy(spec.PriorityTargetName, spec.PriorityTargetBNpcNameId), "Fighting"))
+        if (TryDriveLeveCombatTarget(GetBestLeveEnemy(spec.PriorityTargetName, spec.PriorityTargetBNpcNameId), "正在讨伐"))
             return;
 
         if (_leveContext.CombatTargetId != 0)
@@ -172,7 +172,7 @@ internal partial class AnimusManager
             _leveContext.NoObjectiveSince = DateTime.Now;
         if ((DateTime.Now - _leveContext.NoObjectiveSince).TotalMilliseconds < LeveObjectiveSettleMs)
         {
-            _leveContext.AutomationStatus = "No live objective enemy; allowing the next wave to appear.";
+            _leveContext.AutomationStatus = "附近没有目标敌人，等待下一波出现。";
             return;
         }
         if (_restartNavigation != null || VNavmesh.Path.IsRunning() || VNavmesh.Nav.PathfindInProgress())
@@ -183,7 +183,7 @@ internal partial class AnimusManager
         var markers = GetExactLeveMarkers(_leveContext.AutomationTarget).ToArray();
         if (markers.Length == 0)
         {
-            _leveContext.AutomationStatus = "No live objective enemy or exact-name marker; waiting for the leve to update.";
+            _leveContext.AutomationStatus = "未找到目标敌人或同名标记，等待任务更新。";
             return;
         }
 
@@ -204,7 +204,7 @@ internal partial class AnimusManager
         {
             _leveContext.VisitedMarkers.Clear();
             _leveContext.NextMarkerSweepAt = DateTime.Now.AddMilliseconds(LeveMarkerSweepPauseMs);
-            _leveContext.AutomationStatus = "All currently exposed markers were checked; stale markers remain, so starting another sweep after a short pause.";
+            _leveContext.AutomationStatus = "已检查所有可见标记。部分标记仍未消失，稍后重新检查。";
             Service.PluginLog.Verbose($"[ZodiacBuddy/LEVE] All {markers.Length} exact-name markers have been visited for LeveId={_leveContext.AutomationTarget.LeveId}; stale markers will not block the next sweep.");
             return;
         }
@@ -219,7 +219,7 @@ internal partial class AnimusManager
         }
 
         _leveContext.FieldNavigationDestination = destination;
-        _leveContext.AutomationStatus = $"No live objective enemy here; checking marker ({destination.X:F1}, {destination.Y:F1}, {destination.Z:F1}).";
+        _leveContext.AutomationStatus = $"此处没有目标敌人，正在检查标记（{destination.X:F1}, {destination.Y:F1}, {destination.Z:F1}）。";
         if (!StartSimpleMove(destination, false, HandleLeveMarkerNavigationResult, NavigationPurpose.LeveMapFlagTravel, NavigationRestartPolicy.WalkAfterUnstuck))
             _leveContext.FieldNavigationDestination = null;
     }
@@ -227,23 +227,23 @@ internal partial class AnimusManager
     {
         if (!IsLeveAccepted(_leveContext.AutomationTarget.LeveId, out var work))
         {
-            FailLeveAutomation($"LeveId={_leveContext.AutomationTarget.LeveId} disappeared while active.");
+            FailLeveAutomation($"执行中的理符任务（编号 {_leveContext.AutomationTarget.LeveId}）已消失。");
             return;
         }
 
         if (TryBeginLeveReturn(work))
             return;
 
-        if (TryDriveLeveCombatTarget(GetBestLeveEnemy(), "Clearing ambush"))
+        if (TryDriveLeveCombatTarget(GetBestLeveEnemy(), "正在清剿伏兵"))
             return;
 
         ClearLeveCombatTarget("rounds area clear");
         if (FindNearestNamedObject(spec.ObjectiveObjectName, true, spec.ObjectiveObjectBaseIds) is { } destination)
         {
             var distance = Player.Object == null ? 0f : Vector3.Distance(Player.Object.Position, destination.Position);
-            _leveContext.AutomationStatus = $"Moving to {spec.ObjectiveObjectName} at {distance:F1}y to spring the next ambush.";
+            _leveContext.AutomationStatus = $"正在前往 {distance:F1} 米外的{spec.ObjectiveObjectName}，触发下一轮伏击。";
             if (distance > LeveRoundsDestinationDistance)
-                EnsureLeveProfileNavigation(destination.Position, NavigationPurpose.LeveMapFlagTravel, "rounds destination");
+                EnsureLeveProfileNavigation(destination.Position, NavigationPurpose.LeveMapFlagTravel, "巡视地点");
             else
             {
                 _automationRun.ReplaceNavigation();
@@ -253,28 +253,28 @@ internal partial class AnimusManager
             return;
         }
 
-        if (!TryDriveLeveMarkerFallback("No Destination object is loaded; checking the live leve markers."))
-            _leveContext.AutomationStatus = "No active ambush or Destination object is loaded; waiting for the next rounds stage.";
+        if (!TryDriveLeveMarkerFallback("未找到巡视地点，正在检查理符任务标记。"))
+            _leveContext.AutomationStatus = "未发现伏兵或巡视地点，等待下一轮巡逻。";
     }
     private unsafe void DriveNecrologosLeve(LeveExecutionSpec spec)
     {
         if (!IsLeveAccepted(_leveContext.AutomationTarget.LeveId, out var work))
         {
-            FailLeveAutomation($"LeveId={_leveContext.AutomationTarget.LeveId} disappeared while active.");
+            FailLeveAutomation($"执行中的理符任务（编号 {_leveContext.AutomationTarget.LeveId}）已消失。");
             return;
         }
 
         if (TryBeginLeveReturn(work))
             return;
 
-        if (TryDriveLeveCombatTarget(GetBestLeveEnemy(), "Clearing Necrologos wave"))
+        if (TryDriveLeveCombatTarget(GetBestLeveEnemy(), "正在清剿禁书召唤的敌人"))
             return;
 
         ClearLeveCombatTarget("Necrologos wave clear");
         if (_leveContext.LastParchmentReadAt != DateTime.MinValue
             && (DateTime.Now - _leveContext.LastParchmentReadAt).TotalMilliseconds < LeveParchmentWaveGraceMs)
         {
-            _leveContext.AutomationStatus = "Parchment read; holding position while the next Necrologos wave appears.";
+            _leveContext.AutomationStatus = "已阅读羊皮纸，原地等待下一波敌人。";
             return;
         }
 
@@ -283,8 +283,8 @@ internal partial class AnimusManager
             var distance = Player.Object == null ? 0f : Vector3.Distance(Player.Object.Position, parchment.Position);
             if (distance > LeveObjectiveObjectInteractDistance)
             {
-                _leveContext.AutomationStatus = $"Moving to {spec.ObjectiveObjectName} at {distance:F1}y.";
-                EnsureLeveProfileNavigation(parchment.Position, NavigationPurpose.LeveMapFlagTravel, "Necrologos parchment");
+                _leveContext.AutomationStatus = $"正在前往 {distance:F1} 米外的{spec.ObjectiveObjectName}。";
+                EnsureLeveProfileNavigation(parchment.Position, NavigationPurpose.LeveMapFlagTravel, "奇怪的羊皮纸");
                 return;
             }
 
@@ -301,20 +301,20 @@ internal partial class AnimusManager
                 TargetSystem.Instance()->Target = (GameObject*)parchment.Address;
                 TargetSystem.Instance()->InteractWithObject((GameObject*)parchment.Address, false);
                 _leveContext.LastParchmentReadAt = DateTime.Now;
-                _leveContext.AutomationStatus = $"Read {parchment.Name.TextValue}; waiting for the summoned wave.";
+                _leveContext.AutomationStatus = $"已阅读{parchment.Name.TextValue}，等待召唤出的敌人。";
                 Service.PluginLog.Verbose($"[ZodiacBuddy/LEVE] Read '{parchment.Name.TextValue}' for Necrologos LeveId={_leveContext.AutomationTarget.LeveId}; waiting for the next wave.");
             }
             return;
         }
 
-        if (!TryDriveLeveMarkerFallback("No Parchment or active wave is loaded; checking the live leve markers."))
-            _leveContext.AutomationStatus = "No Parchment or active Necrologos enemy is loaded; waiting for the objective state to update.";
+        if (!TryDriveLeveMarkerFallback("未发现羊皮纸或敌人，正在检查理符任务标记。"))
+            _leveContext.AutomationStatus = "未发现羊皮纸或禁书召唤的敌人，等待目标状态更新。";
     }
     private unsafe void DriveLureAndKillLeve(LeveExecutionSpec spec)
     {
         if (!IsLeveAccepted(_leveContext.AutomationTarget.LeveId, out var work))
         {
-            FailLeveAutomation($"LeveId={_leveContext.AutomationTarget.LeveId} disappeared while active.");
+            FailLeveAutomation($"执行中的理符任务（编号 {_leveContext.AutomationTarget.LeveId}）已消失。");
             return;
         }
 
@@ -325,7 +325,7 @@ internal partial class AnimusManager
         if (emergedTarget != null)
         {
             ResetLeveLureInteractionSettle();
-            TryDriveLeveCombatTarget(emergedTarget, "Slaying emerged target");
+            TryDriveLeveCombatTarget(emergedTarget, "正在讨伐引出的目标");
             return;
         }
 
@@ -336,7 +336,7 @@ internal partial class AnimusManager
             if (spawnedObjective != null)
             {
                 ResetLeveLureInteractionSettle();
-                TryDriveLeveCombatTarget(spawnedObjective, "Clearing spawned lure enemy");
+                TryDriveLeveCombatTarget(spawnedObjective, "正在清剿诱饵引来的敌人");
                 return;
             }
         }
@@ -349,8 +349,8 @@ internal partial class AnimusManager
             if (distance > LeveObjectiveObjectInteractDistance)
             {
                 ResetLeveLureInteractionSettle();
-                _leveContext.AutomationStatus = $"Carrying lure item {spec.EventItemId}; moving to {prime.Name.TextValue} at {distance:F1}y.";
-                EnsureLeveProfileNavigation(prime.Position, NavigationPurpose.LeveMapFlagTravel, "lure prime location");
+                _leveContext.AutomationStatus = $"已获得诱饵（编号 {spec.EventItemId}），正在前往 {distance:F1} 米外的{prime.Name.TextValue}。";
+                EnsureLeveProfileNavigation(prime.Position, NavigationPurpose.LeveMapFlagTravel, "诱饵设置地点");
                 return;
             }
 
@@ -365,13 +365,13 @@ internal partial class AnimusManager
                 _leveContext.LurePrimeInRangeAt = DateTime.Now;
             if ((DateTime.Now - _leveContext.LurePrimeInRangeAt).TotalMilliseconds < LeveEventItemStationarySettleMs)
             {
-                _leveContext.AutomationStatus = $"In range of {prime.Name.TextValue}; holding still before using lure item {spec.EventItemId}.";
+                _leveContext.AutomationStatus = $"已抵达{prime.Name.TextValue}，停稳后使用诱饵（编号 {spec.EventItemId}）。";
                 return;
             }
             if (_leveContext.LastEventItemUseAt != DateTime.MinValue
                 && (DateTime.Now - _leveContext.LastEventItemUseAt).TotalMilliseconds < LeveEventItemUseCooldownMs)
             {
-                _leveContext.AutomationStatus = $"Used lure item on {prime.Name.TextValue}; waiting for the target to emerge.";
+                _leveContext.AutomationStatus = $"已在{prime.Name.TextValue}使用诱饵，等待目标出现。";
                 return;
             }
 
@@ -380,14 +380,14 @@ internal partial class AnimusManager
                 return;
             if (actionManager->GetActionStatus(ActionType.EventItem, spec.EventItemId, prime.GameObjectId) != 0)
             {
-                _leveContext.AutomationStatus = $"Lure item {spec.EventItemId} is not usable on {prime.Name.TextValue} yet; waiting.";
+                _leveContext.AutomationStatus = $"暂时无法在{prime.Name.TextValue}使用诱饵（编号 {spec.EventItemId}），请稍候。";
                 return;
             }
 
             if (actionManager->UseAction(ActionType.EventItem, spec.EventItemId, prime.GameObjectId))
             {
                 _leveContext.LastEventItemUseAt = DateTime.Now;
-                _leveContext.AutomationStatus = $"Used lure item {spec.EventItemId} on {prime.Name.TextValue}; waiting for {spec.EmergedTargetName}.";
+                _leveContext.AutomationStatus = $"已在{prime.Name.TextValue}使用诱饵（编号 {spec.EventItemId}），等待{spec.EmergedTargetName}出现。";
                 Service.PluginLog.Verbose($"[ZodiacBuddy/LEVE] Used lure EventItem={spec.EventItemId} on '{prime.Name.TextValue}' for LeveId={_leveContext.AutomationTarget.LeveId}; waiting for '{spec.EmergedTargetName}'.");
             }
             return;
@@ -399,21 +399,21 @@ internal partial class AnimusManager
             var itemSource = GetNearestHostileEnemyByName(spec.ItemSourceName, spec.ItemSourceBNpcNameId);
             if (itemSource != null)
             {
-                TryDriveLeveCombatTarget(itemSource, "Farming lure item from");
+                TryDriveLeveCombatTarget(itemSource, "正在击杀以下敌人获取诱饵");
                 return;
             }
         }
 
-        if (TryDriveLeveCombatTarget(GetBestLeveEnemy(excludeName: haveItem ? spec.ItemSourceName : null, excludeBNpcNameId: haveItem ? spec.ItemSourceBNpcNameId : 0u), "Clearing lure objective"))
+        if (TryDriveLeveCombatTarget(GetBestLeveEnemy(excludeName: haveItem ? spec.ItemSourceName : null, excludeBNpcNameId: haveItem ? spec.ItemSourceBNpcNameId : 0u), "正在清剿诱饵任务目标"))
             return;
 
         ClearLeveCombatTarget("lure area clear");
         if (!TryDriveLeveMarkerFallback(haveItem
-                ? $"Holding lure item {spec.EventItemId}; searching for a prime location."
-                : $"No {spec.ItemSourceName} is loaded; checking the live leve markers."))
+                ? $"已获得诱饵（编号 {spec.EventItemId}），正在寻找设置地点。"
+                : $"未发现{spec.ItemSourceName}，正在检查理符任务标记。"))
             _leveContext.AutomationStatus = haveItem
-                ? $"Holding lure item {spec.EventItemId}; waiting for a prime location to load."
-                : $"Waiting for {spec.ItemSourceName} or another lure objective to load.";
+                ? $"已获得诱饵（编号 {spec.EventItemId}），等待设置地点出现。"
+                : $"等待{spec.ItemSourceName}或其他任务目标出现。";
     }
     private void ResetLeveLureInteractionSettle()
     {
@@ -424,7 +424,7 @@ internal partial class AnimusManager
     {
         if (!IsLeveAccepted(_leveContext.AutomationTarget.LeveId, out var work))
         {
-            FailLeveAutomation($"LeveId={_leveContext.AutomationTarget.LeveId} disappeared while active.");
+            FailLeveAutomation($"执行中的理符任务（编号 {_leveContext.AutomationTarget.LeveId}）已消失。");
             return;
         }
 
@@ -432,7 +432,7 @@ internal partial class AnimusManager
             return;
 
         var charge = FindNearestNamedObject(spec.ProtectedChargeName, false, bnpcNameId: spec.ProtectedChargeBNpcNameId);
-        if (TryDriveLeveCombatTarget(GetBestLeveDefenseThreat(charge), "Defending charge from"))
+        if (TryDriveLeveCombatTarget(GetBestLeveDefenseThreat(charge), "正在拦截来袭的"))
             return;
 
         ClearLeveCombatTarget("defense wave clear");
@@ -441,10 +441,10 @@ internal partial class AnimusManager
         {
             var distance = Player.Object == null ? 0f : Vector3.Distance(Player.Object.Position, position);
             _leveContext.AutomationStatus = charge != null
-                ? $"Holding on protected charge {charge.Name.TextValue}; next wave pending."
-                : "Holding at the authored protection point; next wave pending.";
+                ? $"正在保护{charge.Name.TextValue}，等待下一波敌人。"
+                : "已抵达预设防守点，等待下一波敌人。";
             if (distance > LeveEnemyApproachDistance)
-                EnsureLeveProfileNavigation(position, NavigationPurpose.LeveMapFlagTravel, "protected charge");
+                EnsureLeveProfileNavigation(position, NavigationPurpose.LeveMapFlagTravel, "保护目标");
             else if (_restartNavigation != null || VNavmesh.Path.IsRunning() || VNavmesh.Nav.PathfindInProgress())
             {
                 _automationRun.ReplaceNavigation();
@@ -453,8 +453,8 @@ internal partial class AnimusManager
             return;
         }
 
-        if (!TryDriveLeveMarkerFallback("Protected charge is not loaded; holding near the live leve marker."))
-            _leveContext.AutomationStatus = "Protected charge is not loaded; waiting for the defense objective to appear.";
+        if (!TryDriveLeveMarkerFallback("保护目标尚未出现，在理符标记附近待命。"))
+            _leveContext.AutomationStatus = "保护目标尚未出现，等待防卫目标更新。";
     }
     private unsafe bool TryDriveLeveCombatTarget(IBattleNpc? enemy, string statusVerb)
     {
@@ -474,7 +474,7 @@ internal partial class AnimusManager
         TargetSystem.Instance()->Target = (GameObject*)enemy.Address;
         StartLeveRotationSolver();
         var distance = Player.Object == null ? 0f : Vector3.Distance(Player.Object.Position, enemy.Position);
-        _leveContext.AutomationStatus = $"{statusVerb} {enemy.Name.TextValue} at {distance:F1}y.";
+        _leveContext.AutomationStatus = $"{statusVerb} {enemy.Name.TextValue}（距离 {distance:F1} 米）。";
         if (distance > LeveEnemyApproachDistance && _restartNavigation == null && !VNavmesh.Path.IsRunning() && !VNavmesh.Nav.PathfindInProgress())
         {
             _leveContext.FieldNavigationDestination = enemy.Position;

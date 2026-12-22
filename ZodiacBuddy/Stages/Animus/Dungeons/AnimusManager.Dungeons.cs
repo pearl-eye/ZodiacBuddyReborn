@@ -23,7 +23,7 @@ internal partial class AnimusManager
     private DungeonObjectiveDefinition _dungeonAutomationTarget;
     private uint _dungeonBookId;
     private DungeonAutomationState _dungeonAutomationState = DungeonAutomationState.Idle;
-    private string _dungeonAutomationStatus = "Idle.";
+    private string _dungeonAutomationStatus = "空闲";
     private const int DungeonBookCreditWaitSeconds = 10;
     private bool _dungeonAutoDutyStarted;
     private bool _dungeonEnvironmentObserved;
@@ -46,7 +46,7 @@ internal partial class AnimusManager
 
         if (relicNote->IsDungeonComplete(target.DungeonSlot))
         {
-            Service.Plugin.PrintStepProgress($"{target.Name} is already complete in this book.");
+            Service.Plugin.PrintStepProgress($"本卷中的“{target.Name}”已完成。");
             return false;
         }
 
@@ -54,7 +54,7 @@ internal partial class AnimusManager
         _dungeonAutomationTarget = target;
         _dungeonBookId = bookId;
         _dungeonAutomationState = DungeonAutomationState.AwaitingCompletion;
-        _dungeonAutomationStatus = $"Waiting for book dungeon slot {target.DungeonSlot + 1} to complete.";
+        _dungeonAutomationStatus = $"等待完成文书中的第 {target.DungeonSlot + 1} 个副本目标。";
         _dungeonAutoDutyStarted = false;
         _dungeonEnvironmentObserved = false;
         _dungeonCreditDeadline = DateTime.MinValue;
@@ -65,7 +65,7 @@ internal partial class AnimusManager
         Service.PluginLog.Verbose($"[ZodiacBuddy/DUNGEON] Starting '{target.Name}' book={bookId} slot={target.DungeonSlot} cfc={target.ContentsFinderConditionId} territory={territoryId} requireAutoDuty={requireAutoDuty} autoDutyEnabled={autoDutyEnabled} hasPath={autoDutyHasPath}.");
         if (requireAutoDuty && !autoDutyHasPath)
         {
-            FailDungeonAutomation($"AutoDuty does not have an available path for {target.Name}.");
+            FailDungeonAutomation($"AutoDuty 没有可用于“{target.Name}”的路线。");
             return false;
         }
 
@@ -74,23 +74,23 @@ internal partial class AnimusManager
 
         if (_dungeonAutoDutyStarted)
         {
-            _dungeonAutomationStatus = $"AutoDuty started {target.Name}; waiting for book dungeon slot {target.DungeonSlot + 1} to credit.";
+            _dungeonAutomationStatus = $"AutoDuty 已启动“{target.Name}”，等待文书记录第 {target.DungeonSlot + 1} 个副本目标。";
             Service.PluginLog.Verbose($"[ZodiacBuddy/DUNGEON] AutoDuty accepted start for '{target.Name}' territory={territoryId}; awaiting duty entry and authoritative book credit.");
             AttachDungeonAutomationUpdate();
-            Service.Plugin.PrintStepProgress($"AutoDuty started {target.Name} unsynced.");
+            Service.Plugin.PrintStepProgress($"AutoDuty 已使用解除限制模式启动“{target.Name}”。");
             return true;
         }
 
         if (requireAutoDuty)
         {
-            FailDungeonAutomation($"AutoDuty could not start {target.Name}.");
+            FailDungeonAutomation($"AutoDuty 无法启动“{target.Name}”。");
             return false;
         }
 
         AgentContentsFinder.Instance()->OpenRegularDuty(target.ContentsFinderConditionId);
-        _dungeonAutomationStatus = $"Duty Finder opened for {target.Name}; waiting for book dungeon slot {target.DungeonSlot + 1} to credit.";
+        _dungeonAutomationStatus = $"已在任务搜索器中选中“{target.Name}”，等待文书记录第 {target.DungeonSlot + 1} 个副本目标。";
         AttachDungeonAutomationUpdate();
-        Service.Plugin.PrintStepProgress($"AutoDuty unavailable. Opened Duty Finder for {target.Name}.");
+        Service.Plugin.PrintStepProgress($"AutoDuty 不可用，已在任务搜索器中选中“{target.Name}”。");
         return true;
     }
 
@@ -122,7 +122,7 @@ internal partial class AnimusManager
                 if (_dungeonAutomationState != DungeonAutomationState.AwaitingReturn)
                     Service.PluginLog.Verbose($"[ZodiacBuddy/DUNGEON] Authoritative book credit confirmed for '{_dungeonAutomationTarget.Name}' slot={_dungeonAutomationTarget.DungeonSlot} while still inside the duty; waiting for exit.");
                 _dungeonAutomationState = DungeonAutomationState.AwaitingReturn;
-                _dungeonAutomationStatus = $"Book credit confirmed for {_dungeonAutomationTarget.Name}; waiting to leave the duty before continuing.";
+                _dungeonAutomationStatus = $"“{_dungeonAutomationTarget.Name}”已计入文书，等待离开副本后继续。";
                 return;
             }
 
@@ -136,7 +136,7 @@ internal partial class AnimusManager
         var relicNote = RelicNote.Instance();
         if (relicNote != null && relicNote->RelicNoteId != _dungeonBookId)
         {
-            FailDungeonAutomation($"The active book changed before {_dungeonAutomationTarget.Name} received dungeon credit.");
+            FailDungeonAutomation($"“{_dungeonAutomationTarget.Name}”尚未计入文书，当前文书已更换。");
             return;
         }
 
@@ -149,13 +149,13 @@ internal partial class AnimusManager
         if (_dungeonCreditDeadline == DateTime.MinValue)
         {
             _dungeonCreditDeadline = DateTime.Now.AddSeconds(DungeonBookCreditWaitSeconds);
-            _dungeonAutomationStatus = $"AutoDuty stopped; waiting for book dungeon slot {_dungeonAutomationTarget.DungeonSlot + 1} to credit.";
+            _dungeonAutomationStatus = $"AutoDuty 已停止，等待文书记录第 {_dungeonAutomationTarget.DungeonSlot + 1} 个副本目标。";
             Service.PluginLog.Verbose($"[ZodiacBuddy/DUNGEON] AutoDuty stopped for '{_dungeonAutomationTarget.Name}' outside the duty; waiting up to {DungeonBookCreditWaitSeconds}s for authoritative book credit.");
             return;
         }
 
         if (DateTime.Now >= _dungeonCreditDeadline)
-            FailDungeonAutomation($"AutoDuty stopped, but {_dungeonAutomationTarget.Name} did not receive book credit within {DungeonBookCreditWaitSeconds} seconds.");
+            FailDungeonAutomation($"AutoDuty 已停止，{DungeonBookCreditWaitSeconds} 秒后“{_dungeonAutomationTarget.Name}”仍未计入文书。");
     }
 
     private unsafe bool IsActiveBookDungeonComplete()
@@ -184,7 +184,7 @@ internal partial class AnimusManager
     {
         Svc.Framework.Update -= TickDungeonAutomation;
         _dungeonAutomationState = DungeonAutomationState.Complete;
-        _dungeonAutomationStatus = $"Book credit confirmed for {_dungeonAutomationTarget.Name}.";
+        _dungeonAutomationStatus = $"“{_dungeonAutomationTarget.Name}”已计入文书。";
         _dungeonAutoDutyStarted = false;
         _dungeonEnvironmentObserved = false;
         _dungeonCreditDeadline = DateTime.MinValue;
@@ -209,7 +209,7 @@ internal partial class AnimusManager
         if (cancelled && (_dungeonAutomationState == DungeonAutomationState.AwaitingCompletion || _dungeonAutomationState == DungeonAutomationState.AwaitingReturn))
         {
             _dungeonAutomationState = DungeonAutomationState.Cancelled;
-            _dungeonAutomationStatus = "Dungeon automation cancelled.";
+            _dungeonAutomationStatus = "已取消自动执行副本。";
         }
 
         _dungeonAutomationTarget = default;

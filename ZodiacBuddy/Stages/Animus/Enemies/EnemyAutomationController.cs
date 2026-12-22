@@ -215,7 +215,7 @@ internal sealed class EnemyAutomationController : IDisposable
                 if (State != EnemyAutomationState.AwaitingAtmaPathing)
                 {
                     Service.PluginLog.Verbose("[ZodiacBuddy/ENEMY] Book confirmed monster objective complete. Locking logic and clearing target.");
-                    Service.Plugin.PrintStepProgress($"Book credit confirmed for {CurrentTargetName} (3/3).");
+                    Service.Plugin.PrintStepProgress($"文书已记录“{CurrentTargetName}”的讨伐进度（3/3）。");
                     State = EnemyAutomationState.AwaitingAtmaPathing;
                     owner.PrepareCompletedEnemyObjectiveForPlannerRelease();
 

@@ -38,7 +38,7 @@ internal partial class AnimusManager
         StopLeveRotationSolver("field objective complete");
         _leveContext.CombatTargetId = 0;
         _leveContext.AutomationState = LeveAutomationState.Returning;
-        _leveContext.AutomationStatus = $"Field objective complete (sequence={work.Sequence}, flags={work.Flags}); waiting for the free return prompt.";
+        _leveContext.AutomationStatus = $"已完成野外目标（进度 {work.Sequence}，标记 {work.Flags}），等待免费返回提示。";
         Service.PluginLog.Verbose($"[ZodiacBuddy/LEVE] Field objective complete for LeveId={work.LeveId}: sequence={work.Sequence}, flags={work.Flags}, clearClass={work.ClearClass}.");
         return true;
     }
@@ -61,12 +61,12 @@ internal partial class AnimusManager
             if (issuer != null && Player.Object != null && Vector3.Distance(Player.Object.Position, issuer.Position) <= 10f)
             {
                 _leveContext.AutomationState = LeveAutomationState.CollectingReward;
-                _leveContext.AutomationStatus = "Returned to issuer; collecting the leve reward.";
+                _leveContext.AutomationStatus = "已返回理符发行人处，正在领取报酬。";
                 Service.PluginLog.Verbose($"[ZodiacBuddy/LEVE] Returned to {issuer.Name.TextValue}; beginning reward collection for LeveId={_leveContext.AutomationTarget.LeveId}.");
                 return;
             }
 
-            _leveContext.AutomationStatus = "Leve duty ended, but the issuer is not nearby; waiting for the free return flow rather than navigating manually.";
+            _leveContext.AutomationStatus = "理符任务已结束，附近没有理符发行人。等待免费返回。";
         }
     }
     private unsafe void DriveLeveRewardCollection()
@@ -102,7 +102,7 @@ internal partial class AnimusManager
 
             _leveContext.AutomationState = LeveAutomationState.AwaitingBookCredit;
             _leveContext.CreditDeadline = DateTime.Now.AddSeconds(LeveBookCreditWaitSeconds);
-            _leveContext.AutomationStatus = $"Reward collected; waiting for book leve slot {_leveContext.AutomationTarget.LeveSlot + 1} to credit.";
+            _leveContext.AutomationStatus = $"已领取报酬，等待文书记录第 {_leveContext.AutomationTarget.LeveSlot + 1} 个理符目标。";
             return;
         }
 
@@ -144,14 +144,14 @@ internal partial class AnimusManager
         var issuer = FindLeveIssuer(_leveContext.AutomationTarget);
         if (issuer == null || Player.Object == null)
         {
-            _leveContext.AutomationStatus = "Waiting for the issuer to become available after return.";
+            _leveContext.AutomationStatus = "已返回，等待理符发行人出现。";
             return;
         }
 
         var distance = Vector3.Distance(Player.Object.Position, issuer.Position);
         if (distance > LeveInteractDistance)
         {
-            _leveContext.AutomationStatus = $"Returned {distance:F1}y from issuer; waiting rather than starting a fallback return path.";
+            _leveContext.AutomationStatus = $"返回后距离理符发行人 {distance:F1} 米，暂时原地等待。";
             return;
         }
 
@@ -177,11 +177,11 @@ internal partial class AnimusManager
         var activeBook = relicNote == null ? 0u : relicNote->RelicNoteId;
         if (activeBook != _leveContext.BookId)
         {
-            FailLeveAutomation($"The active book changed before {_leveContext.AutomationTarget.Name} could receive leve credit.");
+            FailLeveAutomation($"“{_leveContext.AutomationTarget.Name}”尚未计入文书，当前文书已更换。");
             return;
         }
 
-        FailLeveAutomation($"{_leveContext.AutomationTarget.Name} finished, but book leve slot {_leveContext.AutomationTarget.LeveSlot + 1} did not credit within {LeveBookCreditWaitSeconds} seconds.");
+        FailLeveAutomation($"“{_leveContext.AutomationTarget.Name}”已完成，{LeveBookCreditWaitSeconds} 秒后文书仍未记录第 {_leveContext.AutomationTarget.LeveSlot + 1} 个理符目标。");
     }
     private unsafe bool IsActiveBookLeveComplete()
     {

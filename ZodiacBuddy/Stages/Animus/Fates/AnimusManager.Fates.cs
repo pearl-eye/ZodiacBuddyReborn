@@ -113,13 +113,13 @@ internal partial class AnimusManager
     {
         if (_bookState.AutomationState == BookAutomationState.Running)
         {
-            ZodiacBuddyPlugin.PrintError("Stop book automation before starting a FATE test.");
+            ZodiacBuddyPlugin.PrintError("请先停止自动执行文书，再测试危命任务。");
             return false;
         }
 
         if (!_fateAutomation.IsTerminal)
         {
-            ZodiacBuddyPlugin.PrintError("Stop the active FATE run before starting another FATE test.");
+            ZodiacBuddyPlugin.PrintError("请先停止当前危命任务，再开始新的测试。");
             return false;
         }
 
@@ -190,8 +190,8 @@ internal partial class AnimusManager
                 BeginFateTeleport(
                     travelPlan.BestAetheryteId,
                     travelPlan.BestAetherytePosition,
-                    $"Teleporting within {request.ZoneName} for {request.Name}.",
-                    $"Teleporting within the current territory for FATE: {request.Name}.");
+                    $"正在{request.ZoneName}内传送，前往“{request.Name}”。",
+                    $"正在本区域内传送，前往危命任务“{request.Name}”。");
                 return;
             }
 
@@ -208,27 +208,27 @@ internal partial class AnimusManager
             else
             {
                 _fateContext.AutomationState = FateAutomationState.AwaitingNavmesh;
-                _fateContext.AutomationStatus = $"In {request.ZoneName}; waiting for navmesh readiness.";
+                _fateContext.AutomationStatus = $"已在{request.ZoneName}，等待导航网格就绪。";
             }
             return;
         }
 
         if (request.StagingMapLink is not { } targetMap)
         {
-            FinishFateAutomation(FateAutomationState.Unavailable, FateExecutionResultKind.Unavailable, $"{request.Name} is not in the current territory and this execution request has no travel location.");
+            FinishFateAutomation(FateAutomationState.Unavailable, FateExecutionResultKind.Unavailable, $"“{request.Name}”位于其他区域，当前任务缺少目的地信息。");
             return;
         }
 
         if (Service.Configuration.DisableTeleport)
         {
-            FailFateAutomation($"Teleport is disabled and {request.Name} is in {request.ZoneName}.");
+            FailFateAutomation($"已禁用传送，“{request.Name}”位于{request.ZoneName}。");
             return;
         }
 
         var aetheryteId = GetNearestAetheryte(targetMap);
         if (aetheryteId == 0)
         {
-            FailFateAutomation($"No aetheryte could be resolved for {request.Name} in {request.ZoneName}.");
+            FailFateAutomation($"找不到可前往{request.ZoneName}“{request.Name}”的以太之光。");
             return;
         }
 
@@ -238,8 +238,8 @@ internal partial class AnimusManager
         BeginFateTeleport(
             aetheryteId,
             destinationPosition,
-            $"Teleporting to {request.ZoneName} for {request.Name}.",
-            $"Teleporting to {request.ZoneName} for FATE: {request.Name}.");
+            $"正在传送至{request.ZoneName}，前往“{request.Name}”。",
+            $"正在传送至{request.ZoneName}，前往危命任务“{request.Name}”。");
     }
 
     private void BeginFateTeleport(uint aetheryteId, Vector3? destinationPosition, string automationStatus, string stepProgress)
@@ -308,7 +308,7 @@ internal partial class AnimusManager
             StopFateOwnedNavigation();
             ReleaseFateTacticalMovement();
             RequestFateRotationSolverStop("the player is unconscious");
-            _fateContext.AutomationStatus = "Player is unconscious; waiting for recovery before resuming the FATE run.";
+            _fateContext.AutomationStatus = "角色已陷入无法战斗状态，等待复活后继续危命任务。";
             return;
         }
 
@@ -329,7 +329,7 @@ internal partial class AnimusManager
 
         if (Service.ClientState.TerritoryType != _fateContext.Request.TerritoryTypeId)
         {
-            FailFateAutomation($"Left {_fateContext.Request.ZoneName} while the FATE run was active.");
+            FailFateAutomation($"执行危命任务期间已离开{_fateContext.Request.ZoneName}。");
             return;
         }
 
@@ -385,7 +385,7 @@ internal partial class AnimusManager
             else
             {
                 _fateContext.AutomationState = FateAutomationState.AwaitingNavmesh;
-                _fateContext.AutomationStatus = $"Arrived for {_fateContext.Request.Name}; waiting for navmesh readiness.";
+                _fateContext.AutomationStatus = $"已抵达“{_fateContext.Request.Name}”所在区域，等待导航网格就绪。";
             }
             return;
         }
@@ -398,7 +398,7 @@ internal partial class AnimusManager
         if (TickTeleportAggroCleanup())
         {
             _fateContext.AutomationStateDeadline = DateTime.Now.AddSeconds(FateZoneTransitionTimeoutSeconds);
-            _fateContext.AutomationStatus = "Teleport interrupted by combat; clearing the attacker before retrying.";
+            _fateContext.AutomationStatus = "传送被战斗打断，清理敌人后重试。";
             return;
         }
 
@@ -417,7 +417,7 @@ internal partial class AnimusManager
         if (DateTime.Now >= _fateContext.AutomationStateDeadline)
         {
             Service.PluginLog.Warning($"[ZodiacBuddy/FATE-TRAVEL] Teleport timed out target={_fateContext.Request.FateId} territory={Service.ClientState.TerritoryType}/{_fateContext.Request.TerritoryTypeId} attempts={_fateContext.TeleportAttempts} transition={_fateContext.TeleportTransitionObserved} cast={_fateContext.TeleportCastObserved} distance={FormatTeleportDistance(destinationDistance)}.");
-            FailFateAutomation($"Timed out waiting for teleport arrival for {_fateContext.Request.Name} after {_fateContext.TeleportAttempts} attempt(s).");
+            FailFateAutomation($"已尝试传送至“{_fateContext.Request.Name}”{_fateContext.TeleportAttempts} 次，等待到达超时。");
             return;
         }
 
@@ -484,7 +484,7 @@ internal partial class AnimusManager
     {
         _fateContext.AutomationState = FateAutomationState.Probing;
         _fateContext.ProbeReadyAt = DateTime.Now.AddMilliseconds(FateZoneProbeSettleMs);
-        _fateContext.AutomationStatus = $"Checking {_fateContext.Request.ZoneName} for {_fateContext.Request.Name}.";
+        _fateContext.AutomationStatus = $"正在{_fateContext.Request.ZoneName}查找“{_fateContext.Request.Name}”。";
     }
 
     private void TickFateZoneProbe()
@@ -497,7 +497,7 @@ internal partial class AnimusManager
         {
             _fateContext.ProbeOnlyWhenAbsent = false;
             _fateContext.AutomationState = FateAutomationState.AwaitingNavmesh;
-            _fateContext.AutomationStatus = $"{_fateContext.Request.Name} is active; waiting for navmesh readiness.";
+            _fateContext.AutomationStatus = $"“{_fateContext.Request.Name}”已出现，等待导航网格就绪。";
             return;
         }
 
@@ -506,7 +506,7 @@ internal partial class AnimusManager
         {
             _fateContext.ProbeOnlyWhenAbsent = false;
             _fateContext.AutomationState = FateAutomationState.AwaitingNavmesh;
-            _fateContext.AutomationStatus = $"Prerequisite {FateMetadata.GetName(prerequisiteId)} is active; waiting for navmesh readiness.";
+            _fateContext.AutomationStatus = $"前置任务“{FateMetadata.GetName(prerequisiteId)}”已出现，等待导航网格就绪。";
             return;
         }
 
@@ -514,8 +514,8 @@ internal partial class AnimusManager
             FateAutomationState.Unavailable,
             FateExecutionResultKind.Unavailable,
             prerequisiteId == 0
-                ? $"{_fateContext.Request.Name} is not currently active in {_fateContext.Request.ZoneName}."
-                : $"Neither {_fateContext.Request.Name} nor prerequisite {FateMetadata.GetName(prerequisiteId)} is currently active in {_fateContext.Request.ZoneName}.");
+                ? $"{_fateContext.Request.ZoneName}当前没有危命任务“{_fateContext.Request.Name}”。"
+                : $"{_fateContext.Request.ZoneName}当前没有“{_fateContext.Request.Name}”及其前置任务“{FateMetadata.GetName(prerequisiteId)}”。");
     }
 
     private static bool IsActionableFatePresent(ushort fateId)
@@ -548,9 +548,9 @@ internal partial class AnimusManager
                     return;
                 _fateContext.NavmeshWaitRequested = false;
                 _fateContext.AutomationState = FateAutomationState.Resolving;
-                _fateContext.AutomationStatus = $"Resolving {_fateContext.Request.Name}.";
+                _fateContext.AutomationStatus = $"正在查找“{_fateContext.Request.Name}”。";
             },
-            result => FailFateAutomation($"Navmesh readiness failed for {_fateContext.Request.Name}: {result}."));
+            result => FailFateAutomation($"前往“{_fateContext.Request.Name}”的导航网格未就绪（{result.DisplayName()}）。"));
     }
 
     private void CompleteFateAutomation(string status)

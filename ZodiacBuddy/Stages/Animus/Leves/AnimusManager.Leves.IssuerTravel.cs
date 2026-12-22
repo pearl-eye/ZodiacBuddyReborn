@@ -94,7 +94,7 @@ internal partial class AnimusManager
         _pathingContext = PathingContext.Leve;
         ResetTeleportCycleFlags();
         BeginTravelTeleport(aetheryteId);
-        Service.Plugin.PrintStepProgress($"Teleporting to {target.ZoneName} for Leve: {target.Name}.");
+        Service.Plugin.PrintStepProgress($"正在传送至{target.ZoneName}，执行理符任务“{target.Name}”。");
         StartTeleportWaiter();
     }
 }

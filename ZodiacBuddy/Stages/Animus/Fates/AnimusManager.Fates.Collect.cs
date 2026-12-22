@@ -53,7 +53,7 @@ internal partial class AnimusManager
         {
             _fateContext.CollectTurnInActive = false;
             _fateContext.CollectTurnInSafeAt = DateTime.MinValue;
-            _fateContext.AutomationStatus = $"Collect FATE {FateMetadata.GetName(fate.FateId)} exposed no event-item identifier; waiting for discovery data.";
+            _fateContext.AutomationStatus = $"无法识别“{FateMetadata.GetName(fate.FateId)}”的任务物品编号，等待数据更新。";
             StopFateOwnedNavigation();
             ReleaseFateTacticalMovement();
             RequestFateRotationSolverStop("Collect FATE has no resolvable event item");
@@ -103,7 +103,7 @@ internal partial class AnimusManager
         StopFateOwnedNavigation();
         ReleaseFateTacticalMovement();
         RequestFateRotationSolverStop("waiting for a Collect FATE acquisition source");
-        _fateContext.AutomationStatus = $"Collect FATE {FateMetadata.GetName(fate.FateId)} has no visible pickup or enemy source; carrying {itemCount}/{FateCollectTurnInBatch}.";
+        _fateContext.AutomationStatus = $"“{FateMetadata.GetName(fate.FateId)}”附近没有可拾取的物品或可击杀的敌人，已收集 {itemCount}/{FateCollectTurnInBatch} 件。";
     }
 
     private unsafe void DriveCollectTurnIn(IFate fate, uint eventItemId, int itemCount)
@@ -151,10 +151,10 @@ internal partial class AnimusManager
             var centerDestination = fate.Position;
             if (fate.State == DalamudFateState.Running
                 && NavigationGeometry.HorizontalDistanceSquared(Player.Object!.Position, centerDestination) > FateCombatReacquireCenterTolerance * FateCombatReacquireCenterTolerance)
-                EnsureFateNavigation(centerDestination, false, $"Collect objective NPC reacquire {fate.FateId}", FateNavigationIntent.CollectTurnIn);
+                EnsureFateNavigation(centerDestination, false, $"交纳物品的 NPC（危命任务 {fate.FateId}）", FateNavigationIntent.CollectTurnIn);
             else
                 StopFateOwnedNavigation();
-            _fateContext.AutomationStatus = $"Waiting to resolve the Collect turn-in NPC for {FateMetadata.GetName(fate.FateId)}; carrying {itemCount} event item(s).";
+            _fateContext.AutomationStatus = $"等待“{FateMetadata.GetName(fate.FateId)}”的交纳对象出现，已携带 {itemCount} 件任务物品。";
             return;
         }
 
@@ -163,8 +163,8 @@ internal partial class AnimusManager
         if (distance > FateInteractDistance)
         {
             var approach = ResolveFateInteractionApproach(objectiveNpc.Position) ?? objectiveNpc.Position;
-            EnsureFateNavigation(approach, false, $"Collect turn-in NPC {objectiveNpc.GameObjectId}", FateNavigationIntent.CollectTurnIn);
-            _fateContext.AutomationStatus = $"Approaching {objectiveNpc.Name.TextValue} to hand in {itemCount} event item(s) for {FateMetadata.GetName(fate.FateId)}.";
+            EnsureFateNavigation(approach, false, $"交纳物品的 NPC（{objectiveNpc.GameObjectId}）", FateNavigationIntent.CollectTurnIn);
+            _fateContext.AutomationStatus = $"正在靠近{objectiveNpc.Name.TextValue}，为“{FateMetadata.GetName(fate.FateId)}”交纳 {itemCount} 件任务物品。";
             return;
         }
 
@@ -174,7 +174,7 @@ internal partial class AnimusManager
             TargetSystem.Instance()->Target = (GameObject*)objectiveNpc.Address;
             TargetSystem.Instance()->InteractWithObject((GameObject*)objectiveNpc.Address, false);
         }
-        _fateContext.AutomationStatus = $"Opening the hand-in request at {objectiveNpc.Name.TextValue} for {FateMetadata.GetName(fate.FateId)}; carrying {itemCount} event item(s).";
+        _fateContext.AutomationStatus = $"正在与{objectiveNpc.Name.TextValue}交互，打开“{FateMetadata.GetName(fate.FateId)}”的交纳窗口，已携带 {itemCount} 件。";
     }
 
     private bool TryDriveCollectTurnInAggroClear(IFate fate)
@@ -197,7 +197,7 @@ internal partial class AnimusManager
             ReleaseFateTacticalMovement();
             RequestFateRotationSolverStop("waiting for Collect turn-in combat cleanup grace");
             StopFateOwnedNavigation();
-            _fateContext.AutomationStatus = $"Waiting briefly for a clean interaction window before turning in items for {FateMetadata.GetName(fate.FateId)}.";
+            _fateContext.AutomationStatus = $"等待可以安全交纳“{FateMetadata.GetName(fate.FateId)}”的任务物品。";
             return true;
         }
 
@@ -210,7 +210,7 @@ internal partial class AnimusManager
         {
             if (EzThrottler.Throttle($"ZBR_FateCollectTalk_{fate.FateId}", 300))
                 new AddonMaster.Talk(talk).Click();
-            _fateContext.AutomationStatus = $"Advancing Collect turn-in dialogue for {FateMetadata.GetName(fate.FateId)}.";
+            _fateContext.AutomationStatus = $"正在推进“{FateMetadata.GetName(fate.FateId)}”的交纳对话。";
             return true;
         }
 
@@ -218,7 +218,7 @@ internal partial class AnimusManager
         {
             if (EzThrottler.Throttle($"ZBR_FateCollectCloseRequest_{fate.FateId}", 500))
                 new AddonMaster.Request((AtkUnitBase*)request).Cancel();
-            _fateContext.AutomationStatus = $"Finishing the completed hand-in request for {FateMetadata.GetName(fate.FateId)}.";
+            _fateContext.AutomationStatus = $"正在结束“{FateMetadata.GetName(fate.FateId)}”的交纳流程。";
             return true;
         }
 
@@ -236,7 +236,7 @@ internal partial class AnimusManager
                 _fateContext.CollectRequestFillSlot++;
                 _fateContext.CollectRequestSubmitAfterFrame = Svc.PluginInterface.UiBuilder.FrameCount + 4;
             }
-            _fateContext.AutomationStatus = $"Selecting event item {eventItemId} for {FateMetadata.GetName(fate.FateId)} hand-in.";
+            _fateContext.AutomationStatus = $"正在选择任务物品（编号 {eventItemId}）交给“{FateMetadata.GetName(fate.FateId)}”的委托人。";
             return true;
         }
 
@@ -250,7 +250,7 @@ internal partial class AnimusManager
             {
                 if (Svc.PluginInterface.UiBuilder.FrameCount < _fateContext.CollectRequestSubmitAfterFrame)
                 {
-                    _fateContext.AutomationStatus = $"Waiting for the {FateMetadata.GetName(fate.FateId)} hand-in request to settle before submission.";
+                    _fateContext.AutomationStatus = $"等待“{FateMetadata.GetName(fate.FateId)}”的交纳窗口就绪。";
                     return true;
                 }
 
@@ -259,7 +259,7 @@ internal partial class AnimusManager
                     Service.PluginLog.Verbose($"[ZodiacBuddy/FATE] Collect Request ready for FateId={fate.FateId}; clicking native HandOverButton for eventItem={eventItemId} carried={itemCount} entries={request->EntryCount}.");
                     handOverButton->ClickAddonButton(&request->AtkUnitBase);
                 }
-                _fateContext.AutomationStatus = $"Handing over {itemCount} event item(s) for {FateMetadata.GetName(fate.FateId)}.";
+                _fateContext.AutomationStatus = $"正在为“{FateMetadata.GetName(fate.FateId)}”交纳 {itemCount} 件任务物品。";
                 return true;
             }
 
@@ -267,7 +267,7 @@ internal partial class AnimusManager
             var slot = Math.Clamp(_fateContext.CollectRequestFillSlot, 0, entryCount - 1);
             if (EzThrottler.Throttle($"ZBR_FateCollectRequest_{fate.FateId}_{slot}", 500))
                 Callback.Fire(&request->AtkUnitBase, false, 2, slot, 0, 0);
-            _fateContext.AutomationStatus = $"Filling the {FateMetadata.GetName(fate.FateId)} hand-in request with event item {eventItemId}.";
+            _fateContext.AutomationStatus = $"正在将任务物品（编号 {eventItemId}）放入“{FateMetadata.GetName(fate.FateId)}”的交纳窗口。";
             return true;
         }
 
@@ -275,7 +275,7 @@ internal partial class AnimusManager
         {
             if (EzThrottler.Throttle($"ZBR_FateCollectTalk_{fate.FateId}", 300))
                 new AddonMaster.Talk(talk).Click();
-            _fateContext.AutomationStatus = $"Advancing Collect turn-in dialogue for {FateMetadata.GetName(fate.FateId)}.";
+            _fateContext.AutomationStatus = $"正在推进“{FateMetadata.GetName(fate.FateId)}”的交纳对话。";
             return true;
         }
 

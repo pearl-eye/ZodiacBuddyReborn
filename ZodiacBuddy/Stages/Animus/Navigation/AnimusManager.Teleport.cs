@@ -285,7 +285,7 @@ internal partial class AnimusManager
                 }
                 else if (_pathingContext == PathingContext.Leve)
                 {
-                    FailLeveAutomation($"Timed out waiting for teleport to {_leveContext.AutomationTarget.ZoneName} after {_travelTeleportAttempts} attempt(s).");
+                    FailLeveAutomation($"已尝试传送至{_leveContext.AutomationTarget.ZoneName} {_travelTeleportAttempts} 次，等待到达超时。");
                 }
                 StopTeleportWaiter();
             }

@@ -66,7 +66,7 @@ internal partial class AnimusManager
                 if (_fateRotationSolver.IsOwned && !_fateRotationSolver.HasPendingStop)
                     RequestFateRotationSolverStop("awaiting objective interaction");
                 StopFateOwnedNavigation();
-                _fateContext.AutomationStatus = $"Waiting for a clear interaction window in {FateMetadata.GetName(fate.FateId)}.";
+                _fateContext.AutomationStatus = $"等待“{FateMetadata.GetName(fate.FateId)}”中的交互时机。";
                 return;
             }
 
@@ -126,7 +126,7 @@ internal partial class AnimusManager
             if (_fateRotationSolver.IsOwned && !_fateRotationSolver.HasPendingStop)
                 RequestFateRotationSolverStop("no FATE target visible");
             StopFateOwnedNavigation();
-            _fateContext.AutomationStatus = $"Inside {FateMetadata.GetName(fate.FateId)}; waiting briefly for its next objective target.";
+            _fateContext.AutomationStatus = $"已进入“{FateMetadata.GetName(fate.FateId)}”，等待下一个目标出现。";
             return;
         }
 
@@ -135,7 +135,7 @@ internal partial class AnimusManager
             if (_fateRotationSolver.IsOwned && !_fateRotationSolver.HasPendingStop)
                 RequestFateRotationSolverStop("awaiting FATE target");
             StopFateOwnedNavigation();
-            _fateContext.AutomationStatus = $"Inside {FateMetadata.GetName(fate.FateId)}; waiting briefly for its next objective target.";
+            _fateContext.AutomationStatus = $"已进入“{FateMetadata.GetName(fate.FateId)}”，等待下一个目标出现。";
             return;
         }
 
@@ -143,15 +143,15 @@ internal partial class AnimusManager
         var centerDistanceSquared = NavigationGeometry.HorizontalDistanceSquared(Player.Object!.Position, centerDestination);
         if (centerDistanceSquared > FateCombatReacquireCenterTolerance * FateCombatReacquireCenterTolerance)
         {
-            EnsureFateNavigation(centerDestination, false, $"FATE center reacquire {fate.FateId}", FateNavigationIntent.ReacquireCenter);
-            _fateContext.AutomationStatus = $"No visible objective targets in {FateMetadata.GetName(fate.FateId)}; moving toward the FATE center to reacquire them.";
+            EnsureFateNavigation(centerDestination, false, $"危命任务中心（{fate.FateId}）", FateNavigationIntent.ReacquireCenter);
+            _fateContext.AutomationStatus = $"“{FateMetadata.GetName(fate.FateId)}”中未发现目标，正在前往任务中心重新搜索。";
             return;
         }
 
         if (_fateRotationSolver.IsOwned && !_fateRotationSolver.HasPendingStop)
             RequestFateRotationSolverStop("awaiting target near FATE center");
         StopFateOwnedNavigation();
-        _fateContext.AutomationStatus = $"Near the center of {FateMetadata.GetName(fate.FateId)}; waiting to reacquire its next objective target.";
+        _fateContext.AutomationStatus = $"已到达“{FateMetadata.GetName(fate.FateId)}”中心附近，等待下一个目标出现。";
     }
     private bool TryDriveFateThreatClear(IFate fate)
     {
@@ -246,8 +246,8 @@ internal partial class AnimusManager
                 Service.PluginLog.Verbose($"[ZodiacBuddy/FATE] Phase {decision.PreviousPhase} -> {decision.Phase}: target={target.GameObjectId}, horizontal={horizontalDistance:F1}y; vnav macro approach.");
             if (_fateRotationSolver.IsOwned && !_fateRotationSolver.HasPendingStop)
                 RequestFateRotationSolverStop($"vnav approaching target {target.GameObjectId}");
-            EnsureFateNavigation(target.Position, false, $"FATE combat target {target.GameObjectId}", navigationIntent);
-            _fateContext.AutomationStatus = $"vnav macro-approaching {targetLabel} in {FateMetadata.GetName(fate.FateId)} ({horizontalDistance:F1}y; BMR handoff at {macroHandoffDistance:F1}y).";
+            EnsureFateNavigation(target.Position, false, $"危命任务战斗目标（{target.GameObjectId}）", navigationIntent);
+            _fateContext.AutomationStatus = $"vnav 正在接近“{FateMetadata.GetName(fate.FateId)}”中的{targetLabel}（距离 {horizontalDistance:F1} 米，{macroHandoffDistance:F1} 米内由 BMR 接管）。";
             return;
         }
 
@@ -270,8 +270,8 @@ internal partial class AnimusManager
             {
                 ReleaseFateRotationSolverNow($"vnav probing obstacle map for target {target.GameObjectId}");
                 ReleaseFateTacticalMovement();
-                EnsureFateNavigation(targetGround, false, $"FATE obstacle-map access probe target {target.GameObjectId}", FateNavigationIntent.CombatTarget);
-                _fateContext.AutomationStatus = $"vnav probing melee access to {targetLabel} before deciding whether the temporary obstacle map is blocking reachable terrain.";
+                EnsureFateNavigation(targetGround, false, $"障碍检测目标（{target.GameObjectId}）", FateNavigationIntent.CombatTarget);
+                _fateContext.AutomationStatus = $"vnav 正在检查能否接近{targetLabel}进行近战，以判断临时障碍地图是否挡住了可行路线。";
                 return;
             }
         }
@@ -283,10 +283,10 @@ internal partial class AnimusManager
             {
                 ReleaseFateRotationSolverNow($"vnav recovering LoS to target {target.GameObjectId}");
                 ReleaseFateTacticalMovement();
-                EnsureFateLineOfSightRecoveryNavigation(targetGroundKnown ? targetGround : target.Position, $"FATE line-of-sight recovery target {target.GameObjectId}", navigationIntent);
+                EnsureFateLineOfSightRecoveryNavigation(targetGroundKnown ? targetGround : target.Position, $"视线受阻的目标（{target.GameObjectId}）", navigationIntent);
                 _fateContext.AutomationStatus = !elevationReadyForAcquisition
-                    ? $"vnav restoring the local terrain layer and line of sight to {targetLabel} in {FateMetadata.GetName(fate.FateId)}."
-                    : $"vnav moving around terrain to restore line of sight to {targetLabel} in {FateMetadata.GetName(fate.FateId)}.";
+                    ? $"vnav 正在调整高度，恢复对“{FateMetadata.GetName(fate.FateId)}”中{targetLabel}的视线。"
+                    : $"vnav 正在绕开地形遮挡，恢复对“{FateMetadata.GetName(fate.FateId)}”中{targetLabel}的视线。";
                 return;
             }
 
@@ -300,8 +300,8 @@ internal partial class AnimusManager
             {
                 ReleaseFateRotationSolverNow($"vnav recovering elevation to target {target.GameObjectId}");
                 ReleaseFateTacticalMovement();
-                EnsureFateNavigation(target.Position, false, $"FATE elevation recovery target {target.GameObjectId}", navigationIntent);
-                _fateContext.AutomationStatus = $"vnav routing onto the local terrain layer for {targetLabel} in {FateMetadata.GetName(fate.FateId)} (vertical delta {verticalDelta:F1}y).";
+                EnsureFateNavigation(target.Position, false, $"高度不同的目标（{target.GameObjectId}）", navigationIntent);
+                _fateContext.AutomationStatus = $"vnav 正在前往“{FateMetadata.GetName(fate.FateId)}”中{targetLabel}所在的高度（高差 {verticalDelta:F1} 米）。";
                 return;
             }
 
@@ -315,8 +315,8 @@ internal partial class AnimusManager
                 Service.PluginLog.Verbose($"[ZodiacBuddy/FATE] Phase {elevationDecision.PreviousPhase} -> {elevationDecision.Phase}: target={target.GameObjectId}, vertical={verticalDelta:F1}y; vnav elevation recovery.");
             ReleaseFateRotationSolverNow($"target {target.GameObjectId} elevation mismatch");
             ReleaseFateTacticalMovement();
-            EnsureFateNavigation(target.Position, false, $"FATE elevation recovery target {target.GameObjectId}", navigationIntent);
-            _fateContext.AutomationStatus = $"vnav routing onto the local terrain layer for {targetLabel} in {FateMetadata.GetName(fate.FateId)} (vertical delta {verticalDelta:F1}y).";
+            EnsureFateNavigation(target.Position, false, $"高度不同的目标（{target.GameObjectId}）", navigationIntent);
+            _fateContext.AutomationStatus = $"vnav 正在前往“{FateMetadata.GetName(fate.FateId)}”中{targetLabel}所在的高度（高差 {verticalDelta:F1} 米）。";
             return;
         }
         else
@@ -378,8 +378,8 @@ internal partial class AnimusManager
 
                         ReleaseFateRotationSolverNow($"target {target.GameObjectId} elevation changed");
                         ReleaseFateTacticalMovement();
-                        EnsureFateNavigation(target.Position, false, $"FATE elevation recovery target {target.GameObjectId}", navigationIntent);
-                        _fateContext.AutomationStatus = $"vnav routing back onto the local terrain layer for {targetLabel} in {FateMetadata.GetName(fate.FateId)} (vertical delta {verticalDelta:F1}y).";
+                        EnsureFateNavigation(target.Position, false, $"高度不同的目标（{target.GameObjectId}）", navigationIntent);
+                        _fateContext.AutomationStatus = $"vnav 正在返回“{FateMetadata.GetName(fate.FateId)}”中{targetLabel}所在的高度（高差 {verticalDelta:F1} 米）。";
                         return;
                     }
 
@@ -413,12 +413,12 @@ internal partial class AnimusManager
 
                             ReleaseFateRotationSolverNow($"vnav recovering LoS to target {target.GameObjectId}");
                             ReleaseFateTacticalMovement();
-                            EnsureFateLineOfSightRecoveryNavigation(targetGroundKnown ? targetGround : target.Position, $"FATE line-of-sight recovery target {target.GameObjectId}", navigationIntent);
-                            _fateContext.AutomationStatus = $"vnav moving around terrain to restore line of sight to {targetLabel} in {FateMetadata.GetName(fate.FateId)}.";
+                            EnsureFateLineOfSightRecoveryNavigation(targetGroundKnown ? targetGround : target.Position, $"视线受阻的目标（{target.GameObjectId}）", navigationIntent);
+                            _fateContext.AutomationStatus = $"vnav 正在绕开地形遮挡，恢复对“{FateMetadata.GetName(fate.FateId)}”中{targetLabel}的视线。";
                         }
                         else
                         {
-                            _fateContext.AutomationStatus = $"Terrain blocks line of sight to {targetLabel}; holding RSR briefly before movement recovery.";
+                            _fateContext.AutomationStatus = $"地形挡住了{targetLabel}，暂时停用 RSR，准备调整位置。";
                         }
 
                         return;
@@ -442,8 +442,8 @@ internal partial class AnimusManager
 
                         ReleaseFateRotationSolverNow($"vnav obstacle probe for target {target.GameObjectId}");
                         ReleaseFateTacticalMovement();
-                        EnsureFateNavigation(targetGround, false, $"FATE obstacle-map access probe target {target.GameObjectId}", FateNavigationIntent.CombatTarget);
-                        _fateContext.AutomationStatus = $"vnav probing melee access to {targetLabel}; the temporary obstacle map will be suppressed only if reachable terrain is proven.";
+                        EnsureFateNavigation(targetGround, false, $"障碍检测目标（{target.GameObjectId}）", FateNavigationIntent.CombatTarget);
+                        _fateContext.AutomationStatus = $"vnav 正在尝试接近{targetLabel}，确认路线可通行后将暂时停用障碍地图。";
                         return;
                     }
 
@@ -469,10 +469,10 @@ internal partial class AnimusManager
 
                     _fateContext.AutomationStatus = decision.Phase switch
                     {
-                        FateCombatEngagementPhase.TacticalApproach => $"BossMod locally approaching {targetLabel} in {FateMetadata.GetName(fate.FateId)} ({horizontalDistance:F1}y horizontal, goal {tacticalGoalRadius:F1}y); RSR held.",
-                        FateCombatEngagementPhase.Settling => $"BossMod positioning settled near {targetLabel}; waiting briefly for a stable handoff before enabling RSR.",
-                        FateCombatEngagementPhase.Engaged => $"Fighting {targetLabel} in {FateMetadata.GetName(fate.FateId)} with BossMod tactical movement.",
-                        _ => $"Establishing combat engagement on {targetLabel} in {FateMetadata.GetName(fate.FateId)}.",
+                        FateCombatEngagementPhase.TacticalApproach => $"BossMod 正在接近“{FateMetadata.GetName(fate.FateId)}”中的{targetLabel}（水平距离 {horizontalDistance:F1} 米，目标距离 {tacticalGoalRadius:F1} 米），RSR 已暂停。",
+                        FateCombatEngagementPhase.Settling => $"BossMod 已在{targetLabel}附近就位，待位置稳定后启用 RSR。",
+                        FateCombatEngagementPhase.Engaged => $"正在“{FateMetadata.GetName(fate.FateId)}”中与{targetLabel}战斗，由 BossMod 控制走位。",
+                        _ => $"正在“{FateMetadata.GetName(fate.FateId)}”中准备攻击{targetLabel}。",
                     };
                     return;
                 }
@@ -491,10 +491,10 @@ internal partial class AnimusManager
         {
             if (_fateRotationSolver.IsOwned && !_fateRotationSolver.HasPendingStop)
                 RequestFateRotationSolverStop($"vnav fallback to target {target.GameObjectId}");
-            EnsureFateNavigation(target.Position, false, $"FATE enemy {target.GameObjectId}", navigationIntent);
+            EnsureFateNavigation(target.Position, false, $"危命任务敌人（{target.GameObjectId}）", navigationIntent);
             _fateContext.AutomationStatus = !elevationReadyForAcquisition
-                ? $"Approaching the local terrain layer for {targetLabel} in {FateMetadata.GetName(fate.FateId)} with vnav fallback (vertical delta {verticalDelta:F1}y)."
-                : $"Approaching {targetLabel} in {FateMetadata.GetName(fate.FateId)} with vnav fallback ({distance:F1}y).";
+                ? $"已切换至 vnav，正在接近“{FateMetadata.GetName(fate.FateId)}”中{targetLabel}所在的高度（高差 {verticalDelta:F1} 米）。"
+                : $"已切换至 vnav，正在接近“{FateMetadata.GetName(fate.FateId)}”中的{targetLabel}（距离 {distance:F1} 米）。";
             return;
         }
 
@@ -513,19 +513,19 @@ internal partial class AnimusManager
                     Service.PluginLog.Verbose($"[ZodiacBuddy/FATE] Phase {lineOfSightDecision.PreviousPhase} -> {lineOfSightDecision.Phase}: target={target.GameObjectId}; vnav LoS recovery.");
 
                 ReleaseFateRotationSolverNow($"vnav recovering LoS to target {target.GameObjectId}");
-                EnsureFateLineOfSightRecoveryNavigation(targetGroundKnown ? targetGround : target.Position, $"FATE line-of-sight recovery target {target.GameObjectId}", navigationIntent);
-                _fateContext.AutomationStatus = $"vnav moving around terrain to restore line of sight to {targetLabel} in {FateMetadata.GetName(fate.FateId)}.";
+                EnsureFateLineOfSightRecoveryNavigation(targetGroundKnown ? targetGround : target.Position, $"视线受阻的目标（{target.GameObjectId}）", navigationIntent);
+                _fateContext.AutomationStatus = $"vnav 正在绕开地形遮挡，恢复对“{FateMetadata.GetName(fate.FateId)}”中{targetLabel}的视线。";
             }
             else
             {
-                _fateContext.AutomationStatus = $"Terrain blocks line of sight to {targetLabel}; holding RSR briefly before movement recovery.";
+                _fateContext.AutomationStatus = $"地形挡住了{targetLabel}，暂时停用 RSR，准备调整位置。";
             }
 
             return;
         }
 
         StartFateRotationSolver();
-        _fateContext.AutomationStatus = $"Fighting {targetLabel} in {FateMetadata.GetName(fate.FateId)} without BossMod tactical movement.";
+        _fateContext.AutomationStatus = $"正在“{FateMetadata.GetName(fate.FateId)}”中与{targetLabel}战斗，未使用 BossMod 走位。";
     }
 
     private bool TryCompleteFateObstacleMapRecovery(IBattleNpc target, Vector3 playerPosition, float horizontalDistance, bool targetGroundKnown, float verticalDelta)
@@ -633,7 +633,7 @@ internal partial class AnimusManager
             if (_fateRotationSolver.IsOwned && !_fateRotationSolver.HasPendingStop)
                 RequestFateRotationSolverStop("awaiting objective interaction");
             StopFateOwnedNavigation();
-            _fateContext.AutomationStatus = $"Waiting for a clear interaction window in {FateMetadata.GetName(fate.FateId)}.";
+            _fateContext.AutomationStatus = $"等待“{FateMetadata.GetName(fate.FateId)}”中的交互时机。";
             return;
         }
 
@@ -642,8 +642,8 @@ internal partial class AnimusManager
         if (distance > 3f)
         {
             _fateContext.InteractionTargetId = eventObject.GameObjectId;
-            EnsureFateNavigation(eventObject.Position, false, $"FATE objective object {eventObject.GameObjectId}", FateNavigationIntent.EventObject);
-            _fateContext.AutomationStatus = $"Approaching {eventObject.Name.TextValue} in {FateMetadata.GetName(fate.FateId)}.";
+            EnsureFateNavigation(eventObject.Position, false, $"危命任务交互目标（{eventObject.GameObjectId}）", FateNavigationIntent.EventObject);
+            _fateContext.AutomationStatus = $"正在接近“{FateMetadata.GetName(fate.FateId)}”中的{eventObject.Name.TextValue}。";
             return;
         }
 
@@ -661,13 +661,13 @@ internal partial class AnimusManager
             TargetSystem.Instance()->Target = (GameObject*)eventObject.Address;
             TargetSystem.Instance()->InteractWithObject((GameObject*)eventObject.Address, false);
         }
-        _fateContext.AutomationStatus = $"Using {eventObject.Name.TextValue} in {FateMetadata.GetName(fate.FateId)}.";
+        _fateContext.AutomationStatus = $"正在使用“{FateMetadata.GetName(fate.FateId)}”中的{eventObject.Name.TextValue}。";
     }
     private unsafe void DriveFateObjectiveAggro(IFate fate, IBattleNpc target)
     {
         if (_fateContext.CombatTargetId != target.GameObjectId)
             Service.PluginLog.Verbose($"[ZodiacBuddy/FATE] Objective attacker: '{target.Name.TextValue}' id={target.GameObjectId}, fate={FateTargeting.GetFateId(target)}.");
-        DriveFateEnemy(fate, target, FateNavigationIntent.ObjectiveAggro, "objective attacker");
+        DriveFateEnemy(fate, target, FateNavigationIntent.ObjectiveAggro, "袭击保护目标的敌人");
     }
     private static unsafe ushort GetCurrentFateId()
     {

@@ -1,3 +1,4 @@
+using Dalamud.Game.ClientState.Fates;
 using Dalamud.Game.Text.SeStringHandling.Payloads;
 using System;
 using System.Numerics;
@@ -54,7 +55,7 @@ internal readonly record struct FateRuntimeDiagnostic(
     string Name,
     string Description,
     string Objective,
-    string State,
+    FateState State,
     int Progress,
     int HandInCount,
     int StartTimeEpoch,

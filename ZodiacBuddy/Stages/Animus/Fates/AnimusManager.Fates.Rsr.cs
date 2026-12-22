@@ -52,13 +52,13 @@ internal partial class AnimusManager
     {
         if (_experimentalGrinderPresetValidated)
         {
-            detail = "RSR grinder preset already validated for this FATE run.";
+            detail = "已验证本次危命任务的 RSR 连刷预设。";
             return true;
         }
 
         if (_experimentalGrinderPresetRejectedForRun)
         {
-            detail = "RSR grinder preset was already rejected for this FATE run.";
+            detail = "本次危命任务的 RSR 连刷预设未通过验证。";
             return false;
         }
 

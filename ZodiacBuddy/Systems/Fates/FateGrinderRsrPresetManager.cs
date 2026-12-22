@@ -33,11 +33,11 @@ internal static class FateGrinderRsrPresetManager
 
         if (!Matches(current, DesiredSettings))
         {
-            detail = $"Current: {Format(current)}. Required: {Format(DesiredSettings)}.";
+            detail = $"当前设置　{Format(current)}。所需设置　{Format(DesiredSettings)}。";
             return false;
         }
 
-        detail = "RSR preset ready.";
+        detail = "RSR 预设已就绪。";
         return true;
     }
 
@@ -50,20 +50,20 @@ internal static class FateGrinderRsrPresetManager
             if (!backup.HasForlornPrioritySnapshot)
                 return TryUpgradeLegacyBackupAndApply(backup, out message);
 
-            message = "An RSR restore point is already active. Restore or discard it before applying again.";
+            message = "已有 RSR 还原点，请先还原或丢弃后再应用。";
             return false;
         }
 
         if (!TryReadCurrent(out var original, out var readError))
         {
-            message = $"Could not read current RSR settings. Nothing changed. {readError}";
+            message = $"无法读取当前 RSR 设置，未做更改。{readError}";
             return false;
         }
 
         var desired = DesiredSettings;
         if (Matches(original, desired))
         {
-            message = "RSR already matches the ZBR preset.";
+            message = "当前 RSR 设置已与 ZBR 预设一致。";
             return true;
         }
 
@@ -81,7 +81,7 @@ internal static class FateGrinderRsrPresetManager
                 ? writeError
                 : !string.IsNullOrWhiteSpace(verifyError)
                     ? verifyError
-                    : "RSR did not report the requested settings after the write.";
+                    : "写入后 RSR 返回的设置与预期不符。";
 
             if (TryWrite(original, includeForlornPriority: true, out _)
                 && TryReadCurrent(out var restored, out _)
@@ -89,17 +89,17 @@ internal static class FateGrinderRsrPresetManager
             {
                 backup.Clear();
                 Service.Configuration.Save();
-                message = $"Preset apply failed; original RSR settings were restored. {failure}";
+                message = $"预设应用失败，已还原原来的 RSR 设置。{failure}";
                 return false;
             }
 
             Service.Configuration.Save();
-            message = $"Preset apply/rollback could not be verified. The original RSR values remain saved in ZBR. {failure}";
+            message = $"无法确认预设是否已应用或回滚。ZBR 仍保留原来的 RSR 设置。{failure}";
             return false;
         }
 
         Service.PluginLog.Verbose("[ZodiacBuddy/FATE-GRINDER-RSR] Preset applied; restore point saved.");
-        message = "ZBR RSR preset applied. Previous values saved for restore.";
+        message = "已应用 ZBR 的 RSR 预设，原设置已备份。";
         return true;
     }
 
@@ -107,13 +107,13 @@ internal static class FateGrinderRsrPresetManager
     {
         if (!TryReadCurrent(out var current, out var readError))
         {
-            message = $"Could not upgrade the existing RSR restore point. Nothing changed. {readError}";
+            message = $"无法升级现有 RSR 还原点，未做更改。{readError}";
             return false;
         }
 
         if (!MatchesLegacyApplied(current, backup))
         {
-            message = "The existing RSR restore point predates Forlorn priority, and RSR changed since it was applied. Restore or discard the old restore point first.";
+            message = "旧还原点未包含迷失者优先设置，且 RSR 设置已经更改。请先还原或丢弃旧还原点。";
             return false;
         }
 
@@ -134,13 +134,13 @@ internal static class FateGrinderRsrPresetManager
                 ? writeError
                 : !string.IsNullOrWhiteSpace(verifyError)
                     ? verifyError
-                    : "RSR did not report the upgraded preset after the write.";
-            message = $"Could not upgrade the active RSR preset. The complete restore point was kept. {failure}";
+                    : "写入后 RSR 未返回升级后的预设。";
+            message = $"无法升级当前 RSR 预设，已保留完整还原点。{failure}";
             return false;
         }
 
         Service.PluginLog.Verbose("[ZodiacBuddy/FATE-GRINDER-RSR] Legacy restore point upgraded for Forlorn priority.");
-        message = "RSR preset upgraded; Forlorn priority is now enabled and the original value was added to the restore point.";
+        message = "RSR 预设已升级，已开启迷失者优先并备份原设置。";
         return true;
     }
 
@@ -149,7 +149,7 @@ internal static class FateGrinderRsrPresetManager
         var backup = Service.Configuration.FateGrinder.RsrSettingsBackup;
         if (!backup.IsValid)
         {
-            message = "No saved RSR restore point.";
+            message = "没有已保存的 RSR 还原点。";
             return FateGrinderRsrRestoreResult.NoBackup;
         }
 
@@ -166,7 +166,7 @@ internal static class FateGrinderRsrPresetManager
         {
             if (!TryReadCurrent(out var current, out var readError))
             {
-                message = $"Could not verify current RSR settings. Nothing changed. {readError}";
+                message = $"无法验证当前 RSR 设置，未做更改。{readError}";
                 return FateGrinderRsrRestoreResult.Failed;
             }
 
@@ -176,21 +176,21 @@ internal static class FateGrinderRsrPresetManager
             if (!matchesApplied)
             {
                 message = backup.HasForlornPrioritySnapshot
-                    ? $"RSR changed after ZBR applied its preset. Current: {Format(current)}. Saved original: {Format(original)}."
-                    : $"RSR changed after the older ZBR preset was applied. Current: Hostile={current.HostileType}, IgnoreNonFATE={OnOff(current.IgnoreNonFateInFate)}.";
+                    ? $"应用 ZBR 预设后 RSR 设置发生了变化。当前设置　{Format(current)}。原设置　{Format(original)}。"
+                    : $"应用旧版 ZBR 预设后 RSR 设置发生了变化。当前敌对目标为 {current.HostileType}，忽略非任务敌人为{OnOff(current.IgnoreNonFateInFate)}。";
                 return FateGrinderRsrRestoreResult.Conflict;
             }
         }
 
         if (!TryWrite(original, backup.HasForlornPrioritySnapshot, out var writeError))
         {
-            message = $"Could not restore RSR settings. Restore point kept. {writeError}";
+            message = $"无法还原 RSR 设置，已保留还原点。{writeError}";
             return FateGrinderRsrRestoreResult.Failed;
         }
 
         if (!TryReadCurrent(out var verified, out var verifyError))
         {
-            message = $"RSR restore was issued but could not be verified. Restore point kept. {verifyError}";
+            message = $"已请求还原 RSR 设置，但无法验证，已保留还原点。{verifyError}";
             return FateGrinderRsrRestoreResult.Failed;
         }
 
@@ -199,14 +199,14 @@ internal static class FateGrinderRsrPresetManager
             : MatchesLegacyOriginal(verified, backup);
         if (!restored)
         {
-            message = $"RSR restore did not verify. Restore point kept. Current: {Format(verified)}.";
+            message = $"RSR 还原验证失败，已保留还原点。当前设置　{Format(verified)}。";
             return FateGrinderRsrRestoreResult.Failed;
         }
 
         backup.Clear();
         Service.Configuration.Save();
         Service.PluginLog.Verbose($"[ZodiacBuddy/FATE-GRINDER-RSR] Saved settings restored; forced={force}.");
-        message = "Previous RSR settings restored.";
+        message = "已还原原来的 RSR 设置。";
         return FateGrinderRsrRestoreResult.Restored;
     }
 
@@ -226,20 +226,20 @@ internal static class FateGrinderRsrPresetManager
         error = string.Empty;
         if (!RSRIPC.TrySetSetting("HostileType", settings.HostileType))
         {
-            error = $"Could not set RSR HostileType={settings.HostileType}.";
+            error = $"无法将 RSR 的 HostileType 设为 {settings.HostileType}。";
             return false;
         }
 
         if (!RSRIPC.TrySetSetting("IgnoreNonFateInFate", settings.IgnoreNonFateInFate.ToString()))
         {
-            error = $"Could not set RSR IgnoreNonFateInFate={settings.IgnoreNonFateInFate}.";
+            error = $"无法将 RSR 的 IgnoreNonFateInFate 设为 {settings.IgnoreNonFateInFate}。";
             return false;
         }
 
         if (includeForlornPriority
             && !RSRIPC.TrySetSetting("ForlornPriority", settings.ForlornPriority.ToString()))
         {
-            error = $"Could not set RSR ForlornPriority={settings.ForlornPriority}.";
+            error = $"无法将 RSR 的 ForlornPriority 设为 {settings.ForlornPriority}。";
             return false;
         }
 
@@ -260,7 +260,10 @@ internal static class FateGrinderRsrPresetManager
             && current.IgnoreNonFateInFate == backup.OriginalIgnoreNonFateInFate;
 
     internal static string Format(RotationSolverGrinderSettings settings)
-        => $"Hostile={settings.HostileType}, IgnoreNonFATE={OnOff(settings.IgnoreNonFateInFate)}, Forlorn={OnOff(settings.ForlornPriority)}";
+        => $"敌对目标 {FormatHostileType(settings.HostileType)}，忽略非任务敌人 {OnOff(settings.IgnoreNonFateInFate)}，优先迷失者 {OnOff(settings.ForlornPriority)}";
 
-    private static string OnOff(bool value) => value ? "On" : "Off";
+    internal static string FormatHostileType(string type)
+        => type == DesiredHostileType ? "所有可攻击目标" : type;
+
+    private static string OnOff(bool value) => value ? "开" : "关";
 }

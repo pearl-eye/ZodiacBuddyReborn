@@ -153,15 +153,15 @@ internal static class LeveExecutionProfiles
         => TryGet(leveId, out var spec)
             ? spec.Kind switch
             {
-                LeveExecutionKind.StandardCombat => "standard-combat",
-                LeveExecutionKind.Rounds => "rounds-combat",
-                LeveExecutionKind.BeckonEscort => "beckon-escort",
-                LeveExecutionKind.DefendCharge => "defend-charge",
-                LeveExecutionKind.TimedCull => "timed-cull",
-                LeveExecutionKind.ImpostorCull => "impostor-cull",
-                LeveExecutionKind.LureAndKill => "lure-and-kill",
-                LeveExecutionKind.Necrologos => "necrologos",
-                _ => "unknown",
+                LeveExecutionKind.StandardCombat => "讨伐",
+                LeveExecutionKind.Rounds => "巡逻",
+                LeveExecutionKind.BeckonEscort => "引导",
+                LeveExecutionKind.DefendCharge => "防卫",
+                LeveExecutionKind.TimedCull => "限时迎击",
+                LeveExecutionKind.ImpostorCull => "索敌",
+                LeveExecutionKind.LureAndKill => "诱敌迎击",
+                LeveExecutionKind.Necrologos => "焚书",
+                _ => "未知类型",
             }
-            : "unsupported";
+            : "暂不支持";
 }

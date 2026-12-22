@@ -55,12 +55,12 @@ public sealed class ZodiacBuddyPlugin : IDalamudPlugin {
         Service.Interface.UiBuilder.OpenConfigUi += this.OnOpenConfigUi;
 
         Service.CommandManager.AddHandler(Command, new CommandInfo(this.OnCommand) {
-            HelpMessage = "Open a window to edit various settings.",
+            HelpMessage = "打开 ZodiacBuddy 设置。",
             ShowInHelp = true,
         });
         Service.CommandManager.AddHandler(TargetWindowCommand, new CommandInfo(OnTargetWindowCommand)
         {
-            HelpMessage = "Open the ZodiacBuddy target tracking window.",
+            HelpMessage = "打开 ZodiacBuddy 目标追踪窗口。",
             ShowInHelp = true,
         });
 
@@ -75,20 +75,20 @@ public sealed class ZodiacBuddyPlugin : IDalamudPlugin {
         this.windowSystem.AddWindow(this.fateDebugWindow = new FateDebugWindow(automation));
         Service.CommandManager.AddHandler(FateDebugCommand, new CommandInfo(OnFateDebugCommand)
         {
-            HelpMessage = "Open the Animus FATE automation test harness.",
+            HelpMessage = "打开黄道文书危命任务自动化测试窗口。",
             ShowInHelp = true,
         });
         this.windowSystem.AddWindow(this.fateGrinderMultiPullWindow = new FateGrinderMultiPullWindow());
         this.windowSystem.AddWindow(this.fateGrinderWindow = new FateGrinderWindow(automation, fateGrinderMultiPullWindow));
         Service.CommandManager.AddHandler(FateGrinderCommand, new CommandInfo(OnFateGrinderCommand)
         {
-            HelpMessage = "Open the ZodiacBuddy FATE grinder.",
+            HelpMessage = "打开危命任务连刷窗口。",
             ShowInHelp = true,
         });
         this.windowSystem.AddWindow(this.leveDebugWindow = new LeveDebugWindow(automation));
         Service.CommandManager.AddHandler(LeveDebugCommand, new CommandInfo(OnLeveDebugCommand)
         {
-            HelpMessage = "Open the Animus leve test harness. Optional: /zleve <LeveId>.",
+            HelpMessage = "打开黄道文书理符任务测试窗口。可输入 /zleve <理符编号> 指定任务。",
             ShowInHelp = true,
         });
 #endif

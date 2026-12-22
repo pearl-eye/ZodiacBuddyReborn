@@ -190,7 +190,7 @@ public class BonusLightManager : IDisposable {
         if (reports == null || reports.Count == 0)
             return;
 
-        var listUpdated = new List<string> { "New light bonus detected" };
+        var listUpdated = new List<string> { "发现新的光加成副本" };
         foreach (Report report in reports) {
             if (this.ReportStillActive(report.Date) &&
                 BonusLightDuty.TryGetValue(report.TerritoryId, out var duty) &&

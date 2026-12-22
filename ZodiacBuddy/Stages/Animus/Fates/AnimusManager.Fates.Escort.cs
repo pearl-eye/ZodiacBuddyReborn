@@ -37,7 +37,7 @@ internal partial class AnimusManager
             }
             if (_fateRotationSolver.IsOwned && !_fateRotationSolver.HasPendingStop)
                 RequestFateRotationSolverStop("escort anchor is unavailable and no scoped combat target is eligible");
-            _fateContext.AutomationStatus = $"Waiting to resolve the protected escort actor in {FateMetadata.GetName(fate.FateId)}.";
+            _fateContext.AutomationStatus = $"等待“{FateMetadata.GetName(fate.FateId)}”的护送对象出现。";
             return;
         }
 
@@ -52,7 +52,7 @@ internal partial class AnimusManager
             if (DateTime.Now >= _fateContext.EscortFollowRestartAt)
                 FollowFateEscort(fate, anchor, true);
             else
-                _fateContext.AutomationStatus = $"Reassessing route back to {anchor.Name.TextValue} in {FateMetadata.GetName(fate.FateId)}.";
+                _fateContext.AutomationStatus = $"正在重新规划返回“{FateMetadata.GetName(fate.FateId)}”中{anchor.Name.TextValue}身边的路线。";
             return;
         }
 
@@ -76,7 +76,7 @@ internal partial class AnimusManager
                 if (_fateContext.IncidentalAggroTargetId != incidentalTarget.GameObjectId)
                     Service.PluginLog.Verbose($"[ZodiacBuddy/FATE] Incidental aggro target '{incidentalTarget.Name.TextValue}' id={incidentalTarget.GameObjectId} fateId={FateTargeting.GetFateId(incidentalTarget)} acquired near escort anchor {anchor.GameObjectId}.");
                 _fateContext.IncidentalAggroTargetId = incidentalTarget.GameObjectId;
-                DriveFateEnemy(fate, incidentalTarget, FateNavigationIntent.IncidentalAggro, "incidental attacker");
+                DriveFateEnemy(fate, incidentalTarget, FateNavigationIntent.IncidentalAggro, "途中来袭的敌人");
                 return;
             }
         }
@@ -92,18 +92,18 @@ internal partial class AnimusManager
             if (DateTime.Now >= _fateContext.EscortFollowRestartAt)
                 FollowFateEscort(fate, anchor, false);
             else
-                _fateContext.AutomationStatus = $"Holding for escort follow cadence near {anchor.Name.TextValue} in {FateMetadata.GetName(fate.FateId)}.";
+                _fateContext.AutomationStatus = $"在“{FateMetadata.GetName(fate.FateId)}”中的{anchor.Name.TextValue}附近等待，准备继续跟随。";
             return;
         }
 
         StopFateOwnedNavigation();
         if (Svc.Condition[ConditionFlag.InCombat])
         {
-            _fateContext.AutomationStatus = $"Holding near {anchor.Name.TextValue}; combat is active but no local escort-safe threat is eligible for target ownership in {FateMetadata.GetName(fate.FateId)}.";
+            _fateContext.AutomationStatus = $"“{FateMetadata.GetName(fate.FateId)}”仍在战斗中，附近没有适合攻击的敌人，留在{anchor.Name.TextValue}身边。";
             return;
         }
 
-        _fateContext.AutomationStatus = $"Holding near {anchor.Name.TextValue} in {FateMetadata.GetName(fate.FateId)}.";
+        _fateContext.AutomationStatus = $"正在“{FateMetadata.GetName(fate.FateId)}”中的{anchor.Name.TextValue}附近待命。";
     }
 
     private bool TryRefreshEscortObstacleMap(IFate fate)
@@ -143,11 +143,11 @@ internal partial class AnimusManager
     private void FollowFateEscort(IFate fate, IBattleNpc anchor, bool hardLeash)
     {
         var destination = ResolveReachableProtectedAnchorDestination(anchor.Position) ?? anchor.Position;
-        EnsureFateNavigation(destination, false, $"escort anchor {fate.FateId}", FateNavigationIntent.EscortAnchor);
+        EnsureFateNavigation(destination, false, $"护送对象（{fate.FateId}）", FateNavigationIntent.EscortAnchor);
         var distance = MathF.Sqrt(NavigationGeometry.HorizontalDistanceSquared(Player.Object!.Position, anchor.Position));
         _fateContext.AutomationStatus = hardLeash
-            ? $"Returning to {anchor.Name.TextValue} in {FateMetadata.GetName(fate.FateId)} ({distance:F1}y)."
-            : $"Following {anchor.Name.TextValue} in {FateMetadata.GetName(fate.FateId)} ({distance:F1}y).";
+            ? $"正在返回“{FateMetadata.GetName(fate.FateId)}”中的{anchor.Name.TextValue}身边（距离 {distance:F1} 米）。"
+            : $"正在“{FateMetadata.GetName(fate.FateId)}”中跟随{anchor.Name.TextValue}（距离 {distance:F1} 米）。";
     }
 
     private void PinFateEscortAnchor(ushort fateId, IGameObject npc)

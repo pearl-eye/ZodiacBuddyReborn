@@ -16,7 +16,7 @@ internal sealed class LeveAutomationContext
     internal bool RerollMode;
     internal bool AllowUnavailableReturn;
     internal DateTime CreditDeadline = DateTime.MinValue;
-    internal string AutomationStatus = "Idle";
+    internal string AutomationStatus = "空闲";
     internal List<Vector3> VisitedMarkers { get; } = [];
     internal DateTime NoObjectiveSince = DateTime.MinValue;
     internal DateTime NextMarkerSweepAt = DateTime.MinValue;

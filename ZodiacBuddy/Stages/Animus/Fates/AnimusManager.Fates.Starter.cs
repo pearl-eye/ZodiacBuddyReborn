@@ -30,20 +30,20 @@ internal partial class AnimusManager
     {
         if (_fateContext.Request.IsFiller)
         {
-            FinishFateAutomation(FateAutomationState.Unavailable, FateExecutionResultKind.Unavailable, $"Filler FATE {FateMetadata.GetName(fateId)} ({fateId}) is no longer active.");
+            FinishFateAutomation(FateAutomationState.Unavailable, FateExecutionResultKind.Unavailable, $"临时危命任务“{FateMetadata.GetName(fateId)}”（{fateId}）已结束。");
             return;
         }
 
         if (ResolveFateStagingMapLink(fateId) is not { } stagingMap)
         {
-            FailFateAutomation($"No staging location is available for {FateMetadata.GetName(fateId)} ({fateId}).");
+            FailFateAutomation($"找不到“{FateMetadata.GetName(fateId)}”（{fateId}）的待命点。");
             return;
         }
 
         var destination = ResolveStagingMapDestination(stagingMap);
         if (destination is not Vector3 stagingDestination)
         {
-            _fateContext.AutomationStatus = $"Waiting for {FateMetadata.GetName(fateId)}; staging point is not yet available on navmesh.";
+            _fateContext.AutomationStatus = $"正在等待“{FateMetadata.GetName(fateId)}”，导航网格上暂时找不到待命点。";
             return;
         }
 
@@ -53,9 +53,9 @@ internal partial class AnimusManager
         if (NavigationGeometry.HorizontalDistanceSquared(player.Position, stagingDestination) > 8f * 8f)
         {
             _fateContext.AutomationStatus = prerequisite
-                ? $"Staging for prerequisite {FateMetadata.GetName(fateId)} ({fateId})."
-                : $"Staging for {_fateContext.Request.Name} ({fateId}).";
-            EnsureFateNavigation(stagingDestination, true, prerequisite ? $"prerequisite staging {fateId}" : $"target staging {fateId}", FateNavigationIntent.Staging);
+                ? $"正在前往前置任务“{FateMetadata.GetName(fateId)}”（{fateId}）的待命点。"
+                : $"正在前往“{_fateContext.Request.Name}”（{fateId}）的待命点。";
+            EnsureFateNavigation(stagingDestination, true, prerequisite ? $"前置任务待命点（{fateId}）" : $"目标任务待命点（{fateId}）", FateNavigationIntent.Staging);
             return;
         }
 
@@ -70,8 +70,8 @@ internal partial class AnimusManager
         RequestFateRotationSolverStop("waiting for the selected FATE to spawn");
         _fateContext.AutomationState = FateAutomationState.Resolving;
         _fateContext.AutomationStatus = prerequisite
-            ? $"Waiting at the prerequisite spawn for {FateMetadata.GetName(fateId)} ({fateId})."
-            : $"Waiting at the spawn for {_fateContext.Request.Name} ({fateId}).";
+            ? $"正在前置任务“{FateMetadata.GetName(fateId)}”（{fateId}）的刷新点等待。"
+            : $"正在“{_fateContext.Request.Name}”（{fateId}）的刷新点等待。";
     }
     private void DriveFateStart(IFate fate, bool prerequisite)
     {
@@ -90,9 +90,9 @@ internal partial class AnimusManager
                 FateTargeting.LogStartNpcCandidates(fate.FateId, staging, fallbackSpawner, fallbackSpawnerBNpcNameId);
 
             if (NavigationGeometry.HorizontalDistanceSquared(Player.Object!.Position, staging) > 8f * 8f)
-                EnsureFateNavigation(staging, true, $"FATE starter staging {fate.FateId}", FateNavigationIntent.Staging);
+                EnsureFateNavigation(staging, true, $"危命任务触发点（{fate.FateId}）", FateNavigationIntent.Staging);
             else
-                _fateContext.AutomationStatus = $"{FateMetadata.GetName(fate.FateId)} is preparing; waiting for its start NPC.";
+                _fateContext.AutomationStatus = $"“{FateMetadata.GetName(fate.FateId)}”正在准备，等待触发任务的 NPC 出现。";
             return;
         }
 
@@ -103,7 +103,7 @@ internal partial class AnimusManager
         var npc = FateTargeting.FindStartNpc(fateId, staging, fallbackName, FateMetadata.GetFallbackSpawnerBNpcNameId(fateId));
         if (npc == null)
         {
-            _fateContext.AutomationStatus = $"Waiting for {fallbackName} to become available for {FateMetadata.GetName(fateId)}.";
+            _fateContext.AutomationStatus = $"等待{fallbackName}出现以触发“{FateMetadata.GetName(fateId)}”。";
             return;
         }
 
@@ -127,15 +127,15 @@ internal partial class AnimusManager
         {
             _fateContext.InteractionTargetId = npc.GameObjectId;
             var approach = ResolveFateInteractionApproach(npc.Position) ?? npc.Position;
-            EnsureFateNavigation(approach, true, $"FATE starter {fateId}", FateNavigationIntent.StarterNpc);
-            _fateContext.AutomationStatus = $"Approaching {npc.Name.TextValue} to start {FateMetadata.GetName(fateId)}.";
+            EnsureFateNavigation(approach, true, $"危命任务触发人（{fateId}）", FateNavigationIntent.StarterNpc);
+            _fateContext.AutomationStatus = $"正在靠近{npc.Name.TextValue}以触发“{FateMetadata.GetName(fateId)}”。";
             return;
         }
 
         if (Svc.Condition[ConditionFlag.Mounted])
         {
             QueueFateDismount();
-            _fateContext.AutomationStatus = $"Landing to talk to {npc.Name.TextValue}.";
+            _fateContext.AutomationStatus = $"正在降落，准备与{npc.Name.TextValue}对话。";
             return;
         }
 
@@ -155,8 +155,8 @@ internal partial class AnimusManager
 
         DriveFateInteractionAddons(fateId);
         _fateContext.AutomationStatus = prerequisite
-            ? $"Starting prerequisite {FateMetadata.GetName(fateId)} via {npc.Name.TextValue}."
-            : $"Starting {FateMetadata.GetName(fateId)} via {npc.Name.TextValue}.";
+            ? $"正在与{npc.Name.TextValue}对话以触发前置任务“{FateMetadata.GetName(fateId)}”。"
+            : $"正在与{npc.Name.TextValue}对话以触发“{FateMetadata.GetName(fateId)}”。";
     }
     private unsafe void DriveFateInteractionAddons(ushort fateId)
     {

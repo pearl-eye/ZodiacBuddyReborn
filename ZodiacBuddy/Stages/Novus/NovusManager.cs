@@ -138,7 +138,7 @@ internal class NovusManager : IDisposable {
             if (!message.ToString().Contains(lightLevel.Message))
                 continue;
 
-            Service.Plugin.PrintMessage($"Light Intensity has increased by {lightLevel.Intensity}.");
+            Service.Plugin.PrintMessage($"光值增加了 {lightLevel.Intensity} 点。");
 
             var territoryId = Service.ClientState.TerritoryType;
             if (!BonusLightDuty.TryGetValue(territoryId, out var territoryLight))
@@ -147,7 +147,7 @@ internal class NovusManager : IDisposable {
             if (territoryLight == null || lightLevel.Intensity <= territoryLight.DefaultLightIntensity)
                 return;
 
-            Service.BonusLightManager.AddLightBonus(territoryId, this.dutyBeginning, this.onDutyFromBeginning, $"Light bonus detected on \"{territoryLight.DutyName}\"");
+            Service.BonusLightManager.AddLightBonus(territoryId, this.dutyBeginning, this.onDutyFromBeginning, $"“{territoryLight.DutyName}”当前有光加成。");
             return;
         }
     }

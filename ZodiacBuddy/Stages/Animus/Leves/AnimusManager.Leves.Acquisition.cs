@@ -45,7 +45,7 @@ internal partial class AnimusManager
                 return;
 
             _leveContext.AutomationState = LeveAutomationState.TravelingToStart;
-            _leveContext.AutomationStatus = "Exact leve accepted and issuer menu closed; locating its start marker.";
+            _leveContext.AutomationStatus = "已接取指定理符并关闭菜单，正在查找起始标记。";
             _leveContext.NoObjectiveSince = DateTime.Now.AddMilliseconds(500);
             Service.PluginLog.Verbose($"[ZodiacBuddy/LEVE] Issuer UI closed after accepting LeveId={_leveContext.AutomationTarget.LeveId}; moving to its start marker.");
             return;
@@ -80,7 +80,7 @@ internal partial class AnimusManager
         var issuer = FindLeveIssuer(_leveContext.AutomationTarget);
         if (issuer == null)
         {
-            _leveContext.AutomationStatus = $"Waiting for {GetLeveIssuerName(_leveContext.AutomationTarget.Issuer)} to load.";
+            _leveContext.AutomationStatus = $"等待{GetLeveIssuerName(_leveContext.AutomationTarget.Issuer)}出现。";
             return;
         }
 
@@ -91,8 +91,8 @@ internal partial class AnimusManager
         var distance = Vector3.Distance(player.Position, issuer.Position);
         if (distance > LeveInteractDistance)
         {
-            _leveContext.AutomationStatus = $"Issuer is {distance:F1}y away; approaching.";
-            EnsureLeveFieldNavigation(issuer.Position, NavigationPurpose.LeveMapFlagTravel, "issuer approach");
+            _leveContext.AutomationStatus = $"距离理符发行人 {distance:F1} 米，正在靠近。";
+            EnsureLeveFieldNavigation(issuer.Position, NavigationPurpose.LeveMapFlagTravel, "理符发行人");
             return;
         }
 
@@ -147,7 +147,7 @@ internal partial class AnimusManager
             return;
         }
 
-        var unavailableMessage = $"Exact LeveId={_leveContext.AutomationTarget.LeveId} '{_leveContext.AutomationTarget.Name}' is not currently offered by {GetLeveIssuerName(_leveContext.AutomationTarget)}.";
+        var unavailableMessage = $"{GetLeveIssuerName(_leveContext.AutomationTarget)}当前未提供理符任务“{_leveContext.AutomationTarget.Name}”（编号 {_leveContext.AutomationTarget.LeveId}）。";
         if (_leveContext.AllowUnavailableReturn)
             BeginLeveUnavailableClose(unavailableMessage);
         else

@@ -63,9 +63,9 @@ internal readonly record struct FateCandidatePoolSummary(
     internal string Describe()
     {
         var rejected = Rejections.Count == 0
-            ? "none"
-            : string.Join(", ", Rejections.Select(entry => $"{entry.Reason}={entry.Count}"));
-        return $"eligible={EligibleCount}/{TotalCount}; rejected=[{rejected}]";
+            ? "无"
+            : string.Join(", ", Rejections.Select(entry => $"{entry.Reason.DisplayName()}={entry.Count}"));
+        return $"可选 {EligibleCount}/{TotalCount}，已排除 [{rejected}]";
     }
 }
 

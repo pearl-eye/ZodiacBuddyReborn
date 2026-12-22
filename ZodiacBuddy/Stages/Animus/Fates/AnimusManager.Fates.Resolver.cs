@@ -278,12 +278,12 @@ internal partial class AnimusManager
                                 movingFate.FateId,
                                 actualThreatIds,
                                 candidateId,
-                                "a deliberate pull caused previously engaged pressure to drop");
+                                "拉怪导致原有敌人脱战");
                             SuppressExperimentalGrinderPullCandidate(candidateId, now);
                             StopFateOwnedNavigation();
                             ClearExperimentalGrinderPullCandidate();
                             SetExperimentalGrinderPullHold(
-                                $"pack retention loss detected on {lostThreatName}; adaptive ceiling {_experimentalGrinderAdaptivePackCeiling}/{configuredPackSize}");
+                                $"{lostThreatName}已脱战，拉怪上限调整为 {_experimentalGrinderAdaptivePackCeiling}/{configuredPackSize}");
                             Service.PluginLog.Verbose($"[ZodiacBuddy/GRINDER-PULL] Aborted '{candidateName}' ({candidateId}); lost pressure on '{lostThreatName}' ({lostThreatId}), pack ceiling={_experimentalGrinderAdaptivePackCeiling}/{configuredPackSize}.");
                             WorkFate(movingFate, _fateContext.WorkingFateIsPrerequisite);
                             return;
@@ -333,24 +333,24 @@ internal partial class AnimusManager
                             || externalThreats > 0)
                         {
                             var reason = !config.MultiPullEnabled
-                                ? "multi-pull was disabled"
+                                ? "已关闭多目标拉怪"
                                 : candidate == null
-                                    ? "pull candidate disappeared"
+                                    ? "拉怪目标已消失"
                                     : rsrOutsideFate
-                                        ? "RSR hard target left the working FATE"
+                                        ? "RSR 当前目标已离开危命任务区域"
                                         : effectiveEngagedCount >= desiredPackSize
-                                            ? $"desired pack size {desiredPackSize} was reached by other pressure"
+                                            ? $"其他敌人已加入战斗，达到拉怪数量上限 {desiredPackSize}"
                                             : candidateOutsideRadius
-                                                ? "pull candidate moved outside the configured radius"
+                                                ? "拉怪目标已超出设定半径"
                                                 : candidateTimedOut
-                                                    ? $"pull candidate did not join pressure within {GrinderMultiPullCandidateTimeoutMs / 1000d:F0}s"
+                                                    ? $"拉怪目标在 {GrinderMultiPullCandidateTimeoutMs / 1000d:F0} 秒内未参战"
                                                     : hpLow
-                                                        ? $"HP fell to {hpPercent}%"
+                                                        ? $"生命值已降至 {hpPercent}%"
                                                         : movingFate.Progress >= GrinderMultiPullStopProgressPercent
-                                                            ? $"FATE progress reached {movingFate.Progress}%"
+                                                            ? $"危命任务进度已达 {movingFate.Progress}%"
                                                             : forlornNearby
-                                                                ? "a Forlorn priority target appeared"
-                                                                : $"external threat pressure={externalThreats}";
+                                                                ? "迷失者或迷失少女已出现"
+                                                                : $"任务外敌人数量 {externalThreats}";
                             if (candidateTimedOut && candidate != null)
                                 SuppressExperimentalGrinderPullCandidate(candidate.GameObjectId, now);
                             StopFateOwnedNavigation();
@@ -666,13 +666,13 @@ internal partial class AnimusManager
                 _fateContext.WorkingFateMissingSince = DateTime.MinValue;
                 _fateObstacleMaps.Reset();
                 _fateContext.WorkingFateId = 0;
-                _fateContext.AutomationStatus = $"Prerequisite {FateMetadata.GetName(fate.FateId)} failed; waiting for another attempt.";
+                _fateContext.AutomationStatus = $"前置任务“{FateMetadata.GetName(fate.FateId)}”失败，等待下次机会。";
                 return;
             }
 
             RetryFateLater(_fateContext.HasBookTarget
-                ? $"{_fateContext.Request.Name} failed before the book could credit it."
-                : $"{_fateContext.Request.Name} ended in the Failed state.");
+                ? $"“{_fateContext.Request.Name}”失败，未计入文书。"
+                : $"“{_fateContext.Request.Name}”失败。");
             return;
         }
 
@@ -700,8 +700,8 @@ internal partial class AnimusManager
                 : (!_fateContext.HasBookTarget && !_fateContext.WorkingFateCompletionObserved ? FatePostCombatOutcome.TargetFailed : FatePostCombatOutcome.TargetComplete);
             _fateContext.AutomationState = FateAutomationState.ClearingAggro;
             _fateContext.AutomationStatus = Svc.Condition[ConditionFlag.InCombat]
-                ? $"{FateMetadata.GetName(fate.FateId)} is ending; clearing residual aggro without pursuing departing FATE mobs."
-                : $"{FateMetadata.GetName(fate.FateId)} is ending; waiting for the game to finalize it.";
+                ? $"“{FateMetadata.GetName(fate.FateId)}”即将结束，正在清理剩余敌人，不追击已离开的敌人。"
+                : $"“{FateMetadata.GetName(fate.FateId)}”即将结束，等待游戏结算。";
             return;
         }
 
@@ -730,7 +730,7 @@ internal partial class AnimusManager
                         FinishFateAutomation(
                             FateAutomationState.Failed,
                             FateExecutionResultKind.UnsupportedMechanic,
-                            $"Experimental filler {FateMetadata.GetName(fate.FateId)} ({fate.FateId}) remained in Preparing for {FateExperimentalStartTimeoutSeconds}s without ZBR getting it started; backing off so the grinder can try another FATE.");
+                            $"“{FateMetadata.GetName(fate.FateId)}”（{fate.FateId}）准备时间超过 {FateExperimentalStartTimeoutSeconds} 秒，暂时跳过并尝试其他危命任务。");
                         return;
                     }
                 }
@@ -742,13 +742,13 @@ internal partial class AnimusManager
 
         if (fate.State != DalamudFateState.Running)
         {
-            _fateContext.AutomationStatus = $"Waiting for {FateMetadata.GetName(fate.FateId)} to become active (state {fate.State}).";
+            _fateContext.AutomationStatus = $"等待“{FateMetadata.GetName(fate.FateId)}”开始（{fate.State.DisplayName()}）。";
             return;
         }
 
         if (fate.Position == Vector3.Zero || fate.Radius <= 0f)
         {
-            _fateContext.AutomationStatus = $"{FateMetadata.GetName(fate.FateId)} is active but its live location data is still loading.";
+            _fateContext.AutomationStatus = $"“{FateMetadata.GetName(fate.FateId)}”已开始，正在加载位置数据。";
             return;
         }
 
@@ -763,14 +763,14 @@ internal partial class AnimusManager
             {
                 if (DateTime.Now < _fateContext.EntryArrivalGraceUntil)
                 {
-                    _fateContext.AutomationStatus = $"Waiting for the game to register entry into {FateMetadata.GetName(fate.FateId)} ({fate.FateId}).";
+                    _fateContext.AutomationStatus = $"等待游戏确认已进入“{FateMetadata.GetName(fate.FateId)}”（{fate.FateId}）。";
                     return;
                 }
 
                 if (_fateContext.DismountQueued || Svc.Condition[ConditionFlag.Mounted])
                 {
                     QueueFateDismount();
-                    _fateContext.AutomationStatus = $"Landing before retrying entry into {FateMetadata.GetName(fate.FateId)} ({fate.FateId}).";
+                    _fateContext.AutomationStatus = $"正在降落，准备重新进入“{FateMetadata.GetName(fate.FateId)}”（{fate.FateId}）。";
                     return;
                 }
 
@@ -778,7 +778,7 @@ internal partial class AnimusManager
                 _fateContext.EntryArrivalMisses++;
                 if (_fateContext.EntryArrivalMisses >= 2)
                 {
-                    FailFateAutomation($"Reached the entry and center of {FateMetadata.GetName(fate.FateId)} ({fate.FateId}), but the game still reports current FateId={currentFateId}.");
+                    FailFateAutomation($"已抵达“{FateMetadata.GetName(fate.FateId)}”（{fate.FateId}）的入口和中心，但当前危命任务编号仍为 {currentFateId}。");
                     return;
                 }
             }
@@ -786,13 +786,13 @@ internal partial class AnimusManager
             var forceCenterEntry = _fateContext.EntryArrivalMisses > 0;
             var destination = ResolveFateEntryDestination(fate, forceCenterEntry, out var entryIntent, out var anchorDescription);
             _fateContext.AutomationStatus = forceCenterEntry
-                ? $"Moving deeper into {FateMetadata.GetName(fate.FateId)} ({fate.FateId}) to establish participation."
+                ? $"正在深入“{FateMetadata.GetName(fate.FateId)}”（{fate.FateId}）的任务区域以确认参战。"
                 : entryIntent == FateNavigationIntent.FateEntryAnchor
-                    ? $"Approaching {anchorDescription} for a natural entry into {FateMetadata.GetName(fate.FateId)} ({fate.FateId})."
-                    : $"Traveling into {FateMetadata.GetName(fate.FateId)} ({fate.FateId}) while waiting for live objectives to load.";
+                    ? $"正在靠近{anchorDescription}，进入“{FateMetadata.GetName(fate.FateId)}”（{fate.FateId}）。"
+                    : $"正在前往“{FateMetadata.GetName(fate.FateId)}”（{fate.FateId}），等待任务目标出现。";
             var entryReason = entryIntent == FateNavigationIntent.FateEntryAnchor
-                ? $"{anchorDescription} in live FATE {fate.FateId}"
-                : $"live FATE {fate.FateId}";
+                ? $"危命任务（{fate.FateId}）中的{anchorDescription}"
+                : $"危命任务（{fate.FateId}）";
             EnsureFateNavigation(destination, true, entryReason, entryIntent);
             return;
         }
@@ -813,7 +813,7 @@ internal partial class AnimusManager
             _fateContext.EntryAnchorId = 0;
             _fateContext.EntryAnchorDestination = null;
             QueueFateDismount();
-            _fateContext.AutomationStatus = $"Landing inside {FateMetadata.GetName(fate.FateId)}.";
+            _fateContext.AutomationStatus = $"正在“{FateMetadata.GetName(fate.FateId)}”区域内降落。";
             return;
         }
 
@@ -864,8 +864,8 @@ internal partial class AnimusManager
         _fateContext.PostCombatOutcome = FatePostCombatOutcome.TargetComplete;
         _fateContext.AutomationState = FateAutomationState.ClearingAggro;
         _fateContext.AutomationStatus = Svc.Condition[ConditionFlag.InCombat]
-            ? $"{FateMetadata.GetName(fate.FateId)} reached 100%; clearing residual aggro before yielding to the grinder."
-            : $"{FateMetadata.GetName(fate.FateId)} reached 100%; yielding to the grinder.";
+            ? $"“{FateMetadata.GetName(fate.FateId)}”进度已达 100%，清理剩余敌人后继续连刷。"
+            : $"“{FateMetadata.GetName(fate.FateId)}”进度已达 100%，继续连刷。";
         Service.PluginLog.Verbose($"[ZodiacBuddy/FATE] Filler {fate.FateId} reached 100%; beginning residual cleanup.");
         return true;
     }
@@ -951,7 +951,7 @@ internal partial class AnimusManager
         if (_fateContext.WorkingFateMissingSince == DateTime.MinValue)
         {
             _fateContext.WorkingFateMissingSince = DateTime.Now;
-            _fateContext.AutomationStatus = $"{FateMetadata.GetName(fateId)} disappeared while still Preparing; waiting briefly for the local FATE table to settle.";
+            _fateContext.AutomationStatus = $"“{FateMetadata.GetName(fateId)}”在准备阶段消失，等待本区域的危命任务列表刷新。";
             Service.PluginLog.Verbose($"[ZodiacBuddy/FATE] Preparing FATE {fateId} disappeared; waiting {FatePreparingDisappearGraceMs}ms.");
             return true;
         }
@@ -960,8 +960,8 @@ internal partial class AnimusManager
             return true;
 
         StopFateOwnedNavigation();
-        var role = prerequisite ? "prerequisite" : "required";
-        RetryFateLater($"Book {role} FATE {FateMetadata.GetName(fateId)} ({fateId}) disappeared while ZBR was trying to start it and never reached Running; continuing the book and retrying this FATE on a later sweep.");
+        var role = prerequisite ? "前置" : "指定";
+        RetryFateLater($"文书{role}危命任务“{FateMetadata.GetName(fateId)}”（{fateId}）在启动前消失。先继续执行文书，稍后重试。");
         return true;
     }
 
@@ -987,7 +987,7 @@ internal partial class AnimusManager
         {
             _fateContext.PostCombatOutcome = outcome;
             _fateContext.AutomationState = FateAutomationState.ClearingAggro;
-            _fateContext.AutomationStatus = $"{FateMetadata.GetName(_fateContext.WorkingFateId)} ended; clearing residual aggro before continuing.";
+            _fateContext.AutomationStatus = $"“{FateMetadata.GetName(_fateContext.WorkingFateId)}”已结束，清理剩余敌人后继续。";
             return;
         }
 

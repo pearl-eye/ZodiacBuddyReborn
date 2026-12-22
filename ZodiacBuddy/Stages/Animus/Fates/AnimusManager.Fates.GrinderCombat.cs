@@ -50,7 +50,7 @@ internal partial class AnimusManager
         {
             _experimentalGrinderRsrStartupConfirmedSince = DateTime.MinValue;
             _fateContext.AutomationStatus =
-                $"Experimental grinder: waiting for FateId={fate.FateId} to remain registered before RSR AutoDuty is armed.";
+                $"实验性连刷正在确认已参加危命任务（{fate.FateId}），随后启用 RSR AutoDuty。";
             return false;
         }
 
@@ -61,7 +61,7 @@ internal partial class AnimusManager
         if (elapsedMs < GrinderRsrStartupSettleMs)
         {
             _fateContext.AutomationStatus =
-                $"Experimental grinder: FATE entry confirmed; waiting {GrinderRsrStartupSettleMs - elapsedMs:F0}ms before enabling RSR AutoDuty to avoid an entry-frame outside-FATE target.";
+                $"已确认参战，等待 {GrinderRsrStartupSettleMs - elapsedMs:F0} 毫秒再启用 RSR AutoDuty，避免误选任务范围外的敌人。";
             return false;
         }
 
@@ -87,8 +87,8 @@ internal partial class AnimusManager
             {
                 var reason = _fateContext.Request.Purpose != FateExecutionPurpose.GeneralGrinder
                     || !Service.Configuration.FateGrinder.ExperimentalCombat
-                        ? "experimental General Grinder combat is not active for this execution path"
-                        : "this FATE has known special/profile combat handling and remains on the proven executor";
+                        ? "当前模式未启用实验性连刷战斗"
+                        : "此任务有专用战斗方式，沿用原执行逻辑";
                 ReleaseExperimentalGrinderCombatSession(reason, true);
             }
             return false;
@@ -96,10 +96,10 @@ internal partial class AnimusManager
 
         if (!EnsureExperimentalGrinderPresetReady(out var presetDetail))
         {
-            ReleaseExperimentalGrinderCombatSession("the required explicit RSR grinder preset is not active", true);
+            ReleaseExperimentalGrinderCombatSession("未启用所需的 RSR 连刷预设", true);
             LogExperimentalGrinderFallbackOnce(
                 "rsr-preset",
-                $"FateId={fate.FateId} required RSR grinder preset is not active: {presetDetail}");
+                $"危命任务（{fate.FateId}）所需的 RSR 连刷预设未启用。{presetDetail}");
             return false;
         }
 
@@ -118,10 +118,10 @@ internal partial class AnimusManager
 
         if (!EnsureExperimentalGrinderRotationSolver(targetingType))
         {
-            ReleaseExperimentalGrinderCombatSession("RSR AutoDuty mode/TargetFreely could not be acquired", true);
+            ReleaseExperimentalGrinderCombatSession("无法启用 RSR AutoDuty 模式或自由选敌", true);
             LogExperimentalGrinderFallbackOnce(
                 "rsr-auto-mode",
-                $"FateId={fate.FateId} could not acquire the required RSR AutoDuty mode/TargetFreely controls.");
+                $"危命任务（{fate.FateId}）无法启用 RSR AutoDuty 模式或自由选敌。");
             return false;
         }
 
@@ -163,7 +163,7 @@ internal partial class AnimusManager
                 if (missingMs < GrinderRsrTargetReacquireGraceMs)
                 {
                     _fateContext.AutomationStatus =
-                        $"Experimental grinder: waiting {GrinderRsrTargetReacquireGraceMs - missingMs:F0}ms for RSR to choose the next current-FATE target; ZBR targeting is idle.";
+                        $"等待 RSR 选择下一个任务目标（{GrinderRsrTargetReacquireGraceMs - missingMs:F0} 毫秒），ZBR 暂不选敌。";
                     return true;
                 }
 
@@ -209,7 +209,7 @@ internal partial class AnimusManager
                 _experimentalGrinderMacroAnchorId = 0;
                 ClearExperimentalGrinderMacroTargetCandidate();
                 _fateContext.AutomationStatus =
-                    $"Experimental grinder: committed multi-pull candidate is being held ({_experimentalGrinderPullHoldReason}); RSR stays active but ordinary BMR/vnav target-follow movement is deferred.";
+                    $"暂缓拉怪（{_experimentalGrinderPullHoldReason}）。RSR 保持运行，BMR 和 vnav 暂不跟随目标。";
                 return true;
             }
 
@@ -237,7 +237,7 @@ internal partial class AnimusManager
             else
             {
                 _fateContext.AutomationStatus =
-                    $"Experimental grinder: refusing to chase unengaged {rejectedTarget.Name.TextValue} because a retained pack is active; waiting for retained pressure to resolve.";
+                    $"仍有敌人在交战，暂不追击尚未参战的{rejectedTarget.Name.TextValue}。";
                 return true;
             }
         }
@@ -263,7 +263,7 @@ internal partial class AnimusManager
                 _experimentalGrinderMacroAnchorId = 0;
                 ClearExperimentalGrinderMacroTargetCandidate();
                 _fateContext.AutomationStatus =
-                    $"Experimental grinder: committed multi-pull candidate is being held ({_experimentalGrinderPullHoldReason}); RSR stays active but ordinary BMR/vnav target-follow movement is deferred.";
+                    $"暂缓拉怪（{_experimentalGrinderPullHoldReason}）。RSR 保持运行，BMR 和 vnav 暂不跟随目标。";
                 return true;
             }
         }
@@ -279,7 +279,7 @@ internal partial class AnimusManager
                 if (!IsExperimentalGrinderMacroTargetStable(target.GameObjectId, now, out var remainingMs))
                 {
                     _fateContext.AutomationStatus =
-                        $"Experimental grinder: RSR retargeted to {target.Name.TextValue}; holding the existing vnav anchor for {remainingMs:F0}ms before any macro repath.";
+                        $"RSR 已切换至{target.Name.TextValue}，保持当前 vnav 目标点 {remainingMs:F0} 毫秒后再规划路线。";
                     return true;
                 }
 
@@ -303,15 +303,15 @@ internal partial class AnimusManager
                     _ = _fateTacticalMovement.Acquire(player.ClassJob.RowId, false);
 
                 _fateContext.AutomationStatus =
-                    $"Experimental grinder: RSR chose {target.Name.TextValue} at {horizontalDistance:F1}y; waiting {remainingMs:F0}ms before committing a vnav approach.";
+                    $"RSR 已选择 {horizontalDistance:F1} 米外的{target.Name.TextValue}，等待 {remainingMs:F0} 毫秒后由 vnav 接近。";
                 return true;
             }
 
             ClearExperimentalGrinderMacroTargetCandidate();
             ReleaseFateTacticalMovement();
-            EnsureFateNavigation(target.Position, false, $"experimental grinder combat target {target.GameObjectId}", FateNavigationIntent.CombatTarget);
+            EnsureFateNavigation(target.Position, false, $"实验性连刷目标（{target.GameObjectId}）", FateNavigationIntent.CombatTarget);
             _experimentalGrinderMacroAnchorId = target.GameObjectId;
-            _fateContext.AutomationStatus = $"Experimental grinder: vnav is closing on {target.Name.TextValue} ({horizontalDistance:F1}y) while RSR AutoDuty mode stays active and may attack/retarget during the approach.";
+            _fateContext.AutomationStatus = $"vnav 正在接近{target.Name.TextValue}（{horizontalDistance:F1} 米），RSR AutoDuty 可继续攻击或切换目标。";
             return true;
         }
 
@@ -331,12 +331,12 @@ internal partial class AnimusManager
             _fateTerrainRecovery.Tick(_fateTacticalMovement, target.GameObjectId, player.Position);
             if (_fateTerrainRecovery.IsRecovering)
             {
-                _fateContext.AutomationStatus = $"Experimental grinder: {_fateTerrainRecovery.Status} RSR remains active during the scoped recovery.";
+                _fateContext.AutomationStatus = $"{_fateTerrainRecovery.Status} 调整位置时 RSR 继续运行。";
                 return true;
             }
 
             var moving = BossModIPC.TryGetNavigationState(out var navigationState) && navigationState.MovementActive;
-            _fateContext.AutomationStatus = $"Experimental grinder: RSR AutoDuty mode/{targetingType} is always-on while BossMod follows the live hard target {target.Name.TextValue} ({horizontalDistance:F1}y, BMR moving={moving}).";
+            _fateContext.AutomationStatus = $"RSR AutoDuty（{targetingType}）持续运行，BossMod 正在跟随{target.Name.TextValue}（{horizontalDistance:F1} 米，BMR 移动中 {moving}）。";
             return true;
         }
 
@@ -347,21 +347,21 @@ internal partial class AnimusManager
             if (!IsExperimentalGrinderMacroTargetStable(target.GameObjectId, now, out var remainingMs))
             {
                 _fateContext.AutomationStatus =
-                    $"Experimental grinder: BossMod is unavailable; waiting {remainingMs:F0}ms for RSR target stability before vnav fallback.";
+                    $"BossMod 不可用，等待 RSR 目标稳定 {remainingMs:F0} 毫秒后切换到 vnav。";
                 return true;
             }
 
             ClearExperimentalGrinderMacroTargetCandidate();
-            EnsureFateNavigation(target.Position, false, $"experimental grinder vnav fallback target {target.GameObjectId}", FateNavigationIntent.CombatTarget);
+            EnsureFateNavigation(target.Position, false, $"vnav 备用目标（{target.GameObjectId}）", FateNavigationIntent.CombatTarget);
             _experimentalGrinderMacroAnchorId = target.GameObjectId;
-            _fateContext.AutomationStatus = $"Experimental grinder: BossMod tactical movement is unavailable; vnav is approaching {target.Name.TextValue} while RSR remains active ({distance:F1}y).";
+            _fateContext.AutomationStatus = $"BossMod 走位不可用，由 vnav 接近{target.Name.TextValue}（{distance:F1} 米），RSR 继续运行。";
         }
         else
         {
             ClearExperimentalGrinderMacroTargetCandidate();
             StopFateOwnedNavigation();
             _experimentalGrinderMacroAnchorId = 0;
-            _fateContext.AutomationStatus = $"Experimental grinder: BossMod tactical movement is unavailable; fighting {target.Name.TextValue} with always-on RSR and no forced movement.";
+            _fateContext.AutomationStatus = $"BossMod 走位不可用，由 RSR 攻击{target.Name.TextValue}，不强制移动。";
         }
 
         return true;
@@ -391,7 +391,7 @@ internal partial class AnimusManager
         if (configuredPackSize <= 1)
         {
             ClearExperimentalGrinderPullCandidate();
-            SetExperimentalGrinderPullHold($"{jobAbbreviation} profile is set to a single target");
+            SetExperimentalGrinderPullHold($"{jobAbbreviation}已设为单目标");
             return false;
         }
 
@@ -399,7 +399,7 @@ internal partial class AnimusManager
         if (actualThreatIds.Count == 0 && _experimentalGrinderPullCandidateId == 0)
         {
             _experimentalGrinderPackAnchor = null;
-            SetExperimentalGrinderPullHold("waiting for the first current-FATE enemy to establish real pressure before adding another pull");
+            SetExperimentalGrinderPullHold("等待首个任务敌人进入战斗后再继续拉怪");
             return false;
         }
 
@@ -434,11 +434,11 @@ internal partial class AnimusManager
                 fate.FateId,
                 actualThreatIds,
                 candidateId,
-                "a deliberate pull caused previously engaged pressure to drop");
+                "拉怪导致原有敌人脱战");
             SuppressExperimentalGrinderPullCandidate(candidateId, now);
             ClearExperimentalGrinderPullCandidate();
             SetExperimentalGrinderPullHold(
-                $"pack retention loss detected on {lostThreatName}; adaptive ceiling {_experimentalGrinderAdaptivePackCeiling}/{configuredPackSize}");
+                $"{lostThreatName}已脱战，拉怪上限调整为 {_experimentalGrinderAdaptivePackCeiling}/{configuredPackSize}");
             Service.PluginLog.Verbose($"[ZodiacBuddy/GRINDER-PULL] Aborted '{candidateName}' ({candidateId}); lost pressure on '{lostThreatName}' ({lostThreatId}), pack ceiling={_experimentalGrinderAdaptivePackCeiling}/{configuredPackSize}.");
             return false;
         }
@@ -459,14 +459,14 @@ internal partial class AnimusManager
         if (engagedCount >= desiredPackSize)
         {
             ClearExperimentalGrinderPullCandidate();
-            SetExperimentalGrinderPullHold($"pack full {engagedCount}/{desiredPackSize}{(desiredPackSize != configuredPackSize ? $" (configured {configuredPackSize}; retention-capped)" : string.Empty)}");
+            SetExperimentalGrinderPullHold($"拉怪数量已满 {engagedCount}/{desiredPackSize}{(desiredPackSize != configuredPackSize ? $"（设定为 {configuredPackSize}，因丢失仇恨已下调上限）" : string.Empty)}");
             return false;
         }
 
         if (player.MaxHp == 0)
         {
             ClearExperimentalGrinderPullCandidate();
-            SetExperimentalGrinderPullHold("player HP is unavailable");
+            SetExperimentalGrinderPullHold("无法读取角色生命值");
             return false;
         }
 
@@ -474,21 +474,21 @@ internal partial class AnimusManager
         if (hpPercent < config.EffectiveMultiPullHpFloorPercent)
         {
             ClearExperimentalGrinderPullCandidate();
-            SetExperimentalGrinderPullHold($"HP {hpPercent}% is below {config.EffectiveMultiPullHpFloorPercent}%");
+            SetExperimentalGrinderPullHold($"生命值 {hpPercent}% 低于 {config.EffectiveMultiPullHpFloorPercent}%");
             return false;
         }
 
         if (fate.Progress >= GrinderMultiPullStopProgressPercent)
         {
             ClearExperimentalGrinderPullCandidate();
-            SetExperimentalGrinderPullHold($"FATE progress is {fate.Progress}%");
+            SetExperimentalGrinderPullHold($"危命任务进度为 {fate.Progress}%");
             return false;
         }
 
         if (HasNearbyForlorn(enemies, player.Position))
         {
             ClearExperimentalGrinderPullCandidate();
-            SetExperimentalGrinderPullHold("Forlorn priority target is nearby");
+            SetExperimentalGrinderPullHold("附近有迷失者或迷失少女");
             return false;
         }
 
@@ -505,7 +505,7 @@ internal partial class AnimusManager
         if (externalThreats > 0)
         {
             ClearExperimentalGrinderPullCandidate();
-            SetExperimentalGrinderPullHold($"external threat pressure={externalThreats}");
+            SetExperimentalGrinderPullHold($"任务外敌人数量 {externalThreats}");
             return false;
         }
 
@@ -514,7 +514,7 @@ internal partial class AnimusManager
         if (now < _experimentalGrinderRetentionHoldUntil)
         {
             var remainingMs = (_experimentalGrinderRetentionHoldUntil - now).TotalMilliseconds;
-            SetExperimentalGrinderPullHold($"consolidating retained pack after aggro loss ({remainingMs:F0}ms)");
+            SetExperimentalGrinderPullHold($"丢失仇恨后正在重新聚怪（{remainingMs:F0} 毫秒）");
             return false;
         }
 
@@ -526,7 +526,7 @@ internal partial class AnimusManager
                 && NavigationGeometry.HorizontalDistanceSquared(player.Position, enemy.Position) > maxPackSpreadSquared)
             {
                 ClearExperimentalGrinderPullCandidate();
-                SetExperimentalGrinderPullHold($"current pack is already spread beyond {maxPackSpread:F0}y");
+                SetExperimentalGrinderPullHold($"当前怪群间距已超过 {maxPackSpread:F0} 米");
                 return false;
             }
         }
@@ -538,7 +538,7 @@ internal partial class AnimusManager
                 var lostId = _experimentalGrinderPullCandidateId;
                 ClearExperimentalGrinderPullCandidate();
                 _experimentalGrinderNextPullAt = now.AddMilliseconds(600);
-                SetExperimentalGrinderPullHold($"pull candidate {lostId} disappeared");
+                SetExperimentalGrinderPullHold($"拉怪目标 {lostId} 已消失");
                 return false;
             }
 
@@ -572,7 +572,7 @@ internal partial class AnimusManager
                 var abandonedName = pendingCandidate.Name.TextValue;
                 SuppressExperimentalGrinderPullCandidate(abandonedId, now);
                 ClearExperimentalGrinderPullCandidate();
-                SetExperimentalGrinderPullHold($"committed candidate {abandonedName} moved outside {pullRadius:F0}y");
+                SetExperimentalGrinderPullHold($"目标{abandonedName}已离开 {pullRadius:F0} 米范围");
                 return false;
             }
 
@@ -584,7 +584,7 @@ internal partial class AnimusManager
                 SuppressExperimentalGrinderPullCandidate(timedOutId, now);
                 ClearExperimentalGrinderPullCandidate();
                 _experimentalGrinderNextPullAt = now.AddMilliseconds(600);
-                SetExperimentalGrinderPullHold($"candidate {timedOutName} did not join pressure within {GrinderMultiPullCandidateTimeoutMs / 1000d:F0}s");
+                SetExperimentalGrinderPullHold($"目标{timedOutName}在 {GrinderMultiPullCandidateTimeoutMs / 1000d:F0} 秒内未进入战斗");
                 Service.PluginLog.Verbose($"[ZodiacBuddy/GRINDER-PULL] Timed out '{timedOutName}' ({timedOutId}); suppressed for {GrinderMultiPullRetrySuppressMs / 1000d:F0}s.");
                 return false;
             }
@@ -592,7 +592,7 @@ internal partial class AnimusManager
             if (_fateContext.NavigationActive && _fateContext.NavigationIntent == FateNavigationIntent.PullCandidate)
             {
                 status =
-                    $"Experimental grinder: {jobAbbreviation} multi-pull {engagedCount}/{desiredPackSize}; committed pull candidate {pendingCandidate.Name.TextValue} while RSR freely retargets/attacks.";
+                    $"{jobAbbreviation}拉怪进度 {engagedCount}/{desiredPackSize}，正在拉取{pendingCandidate.Name.TextValue}，RSR 可自由切换目标并攻击。";
                 return true;
             }
 
@@ -603,7 +603,7 @@ internal partial class AnimusManager
                     var remainingMs = (_experimentalGrinderPullProbeUntil - now).TotalMilliseconds;
                     ClearExperimentalGrinderPullHold();
                     status =
-                        $"Experimental grinder: close-pull probe on committed {pendingCandidate.Name.TextValue}; waiting {remainingMs:F0}ms for real pressure while RSR remains active and movement stays neutral.";
+                        $"已靠近{pendingCandidate.Name.TextValue}，等待 {remainingMs:F0} 毫秒确认进入战斗。RSR 保持运行，暂不移动。";
                     return true;
                 }
 
@@ -612,14 +612,14 @@ internal partial class AnimusManager
                 SuppressExperimentalGrinderPullCandidate(failedId, now);
                 ClearExperimentalGrinderPullCandidate();
                 _experimentalGrinderNextPullAt = now.AddMilliseconds(600);
-                SetExperimentalGrinderPullHold($"close pass on {failedName} did not establish pressure");
+                SetExperimentalGrinderPullHold($"靠近{failedName}后仍未进入战斗");
                 Service.PluginLog.Verbose($"[ZodiacBuddy/GRINDER-PULL] Probe missed '{failedName}' ({failedId}); suppressed for {GrinderMultiPullRetrySuppressMs / 1000d:F0}s.");
                 return false;
             }
 
             if (now < _experimentalGrinderNextPullAt)
             {
-                SetExperimentalGrinderPullHold($"holding committed candidate {pendingCandidate.Name.TextValue} before retrying its local path");
+                SetExperimentalGrinderPullHold($"已锁定{pendingCandidate.Name.TextValue}，等待重新规划短程路线");
                 return false;
             }
 
@@ -639,7 +639,7 @@ internal partial class AnimusManager
 
         if (now < _experimentalGrinderNextPullAt)
         {
-            SetExperimentalGrinderPullHold($"settling pack {engagedCount}/{desiredPackSize}");
+            SetExperimentalGrinderPullHold($"正在聚怪 {engagedCount}/{desiredPackSize}");
             return false;
         }
 
@@ -683,7 +683,7 @@ internal partial class AnimusManager
 
         if (candidate == null)
         {
-            SetExperimentalGrinderPullHold(nearestRetentionRejection ?? $"no unengaged FATE enemy within {pullRadius:F0}y");
+            SetExperimentalGrinderPullHold(nearestRetentionRejection ?? $"{pullRadius:F0} 米内没有尚未参战的任务敌人");
             return false;
         }
 
@@ -728,21 +728,21 @@ internal partial class AnimusManager
         EnsureFateNavigation(
             candidate.Position,
             false,
-            $"local multi-pull candidate {candidate.GameObjectId}",
+            $"拉怪目标（{candidate.GameObjectId}）",
             FateNavigationIntent.PullCandidate,
             arrivalDistance);
         if (!_fateContext.NavigationActive || _fateContext.NavigationIntent != FateNavigationIntent.PullCandidate)
         {
             _experimentalGrinderNextPullAt = now.AddMilliseconds(600);
-            SetExperimentalGrinderPullHold("local pull navigation was unavailable");
+            SetExperimentalGrinderPullHold("无法使用短程拉怪导航");
             return false;
         }
 
         if (!continuingCandidate)
             Service.PluginLog.Verbose($"[ZodiacBuddy/GRINDER-PULL] Pulling '{candidate.Name.TextValue}' ({candidate.GameObjectId}), pack={engagedCount}/{desiredPackSize}, distance={candidateDistance:F1}y.");
         status =
-            $"Experimental grinder: {jobAbbreviation} multi-pull {engagedCount}/{desiredPackSize}; " +
-            $"committed acquisition of {candidate.Name.TextValue} ({candidateDistance:F1}y) while RSR keeps target/action ownership.";
+            $"{jobAbbreviation}拉怪进度 {engagedCount}/{desiredPackSize}，" +
+            $"正在接近{candidate.Name.TextValue}（{candidateDistance:F1} 米），由 RSR 选敌和攻击。";
         return true;
     }
 
@@ -876,7 +876,7 @@ internal partial class AnimusManager
                 out var envelopeReason))
             return envelopeReason;
 
-        return "RSR selected a current-FATE mob that is not part of actual retained pressure; only the deliberate multi-pull planner may physically acquire additional mobs while a pack is active";
+        return "RSR 选中了尚未参战的敌人，已有怪群时仅由拉怪功能接近新目标";
     }
 
     private bool IsExperimentalGrinderCandidateInsideRetentionEnvelope(
@@ -891,7 +891,7 @@ internal partial class AnimusManager
         if (_experimentalGrinderPackAnchor is Vector3 packAnchor
             && NavigationGeometry.HorizontalDistanceSquared(packAnchor, candidate.Position) > pullRadius * pullRadius)
         {
-            reason = $"candidate {candidate.Name.TextValue} would leave the local pack anchor by more than {pullRadius:F0}y";
+            reason = $"接近{candidate.Name.TextValue}会离开聚怪点 {pullRadius:F0} 米以上";
             return false;
         }
 
@@ -904,7 +904,7 @@ internal partial class AnimusManager
             if (NavigationGeometry.HorizontalDistanceSquared(enemy.Position, candidate.Position) <= maxPackSpreadSquared)
                 continue;
 
-            reason = $"candidate {candidate.Name.TextValue} would stretch the retained pack beyond {maxPackSpread:F0}y from {enemy.Name.TextValue}";
+            reason = $"接近{candidate.Name.TextValue}会使其与{enemy.Name.TextValue}的间距超过 {maxPackSpread:F0} 米";
             return false;
         }
 
@@ -1054,7 +1054,7 @@ internal partial class AnimusManager
     private bool DriveExperimentalGrinderNoObjectiveTargets(IFate fate)
     {
         if (_experimentalGrinderTargetFreelyActive || _fateRotationSolver.IsAutoDutyOwned)
-            ReleaseExperimentalGrinderCombatSession("no current-FATE objective enemy is loaded", true);
+            ReleaseExperimentalGrinderCombatSession("当前危命任务的敌人尚未出现", true);
 
         var fallbackThreat = _fateCombatTargets.SelectFallbackDirectThreat(fate.FateId, fate.Position, fate.Radius);
         if (fallbackThreat != null)
@@ -1071,14 +1071,14 @@ internal partial class AnimusManager
         {
             _fateContext.NoCombatTargetSince = DateTime.Now;
             StopFateOwnedNavigation();
-            _fateContext.AutomationStatus = $"Experimental grinder is waiting briefly for the next objective wave in {FateMetadata.GetName(fate.FateId)}; broad RSR AutoDuty targeting is paused while no current-FATE enemy is loaded.";
+            _fateContext.AutomationStatus = $"正在等待“{FateMetadata.GetName(fate.FateId)}”的下一波敌人，暂时停用 RSR AutoDuty 的自由选敌。";
             return true;
         }
 
         if ((DateTime.Now - _fateContext.NoCombatTargetSince).TotalMilliseconds < FateCombatReacquireDelayMs)
         {
             StopFateOwnedNavigation();
-            _fateContext.AutomationStatus = $"Experimental grinder is waiting briefly for the next objective wave in {FateMetadata.GetName(fate.FateId)}; RSR remains paused until a current-FATE enemy is visible.";
+            _fateContext.AutomationStatus = $"正在等待“{FateMetadata.GetName(fate.FateId)}”的下一波敌人，发现任务敌人前保持暂停 RSR。";
             return true;
         }
 
@@ -1086,13 +1086,13 @@ internal partial class AnimusManager
         var centerDistanceSquared = NavigationGeometry.HorizontalDistanceSquared(Player.Object!.Position, centerDestination);
         if (centerDistanceSquared > FateCombatReacquireCenterTolerance * FateCombatReacquireCenterTolerance)
         {
-            EnsureFateNavigation(centerDestination, false, $"experimental grinder FATE center reacquire {fate.FateId}", FateNavigationIntent.ReacquireCenter);
-            _fateContext.AutomationStatus = $"No current-FATE enemies are visible in {FateMetadata.GetName(fate.FateId)}; moving toward the encounter center with RSR paused to avoid unrelated overworld targets.";
+            EnsureFateNavigation(centerDestination, false, $"危命任务中心（{fate.FateId}）", FateNavigationIntent.ReacquireCenter);
+            _fateContext.AutomationStatus = $"“{FateMetadata.GetName(fate.FateId)}”中未发现敌人，正在前往任务中心。已暂停 RSR，避免误选无关目标。";
             return true;
         }
 
         StopFateOwnedNavigation();
-        _fateContext.AutomationStatus = $"Near the center of {FateMetadata.GetName(fate.FateId)}; waiting for the next objective enemy with RSR paused.";
+        _fateContext.AutomationStatus = $"已到达“{FateMetadata.GetName(fate.FateId)}”中心附近，暂停 RSR 并等待下一波敌人。";
         return true;
     }
 

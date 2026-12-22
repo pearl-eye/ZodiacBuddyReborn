@@ -73,7 +73,7 @@ internal partial class AnimusManager
                 if (_fateContext.IncidentalAggroTargetId != incidentalTarget.GameObjectId)
                     Service.PluginLog.Verbose($"[ZodiacBuddy/FATE] Defend incidental aggro target '{incidentalTarget.Name.TextValue}' id={incidentalTarget.GameObjectId} fateId={FateTargeting.GetFateId(incidentalTarget)} acquired after objective threats cleared.");
                 _fateContext.IncidentalAggroTargetId = incidentalTarget.GameObjectId;
-                DriveFateEnemy(fate, incidentalTarget, FateNavigationIntent.IncidentalAggro, "defend incidental attacker");
+                DriveFateEnemy(fate, incidentalTarget, FateNavigationIntent.IncidentalAggro, "防守区域的其他敌人");
                 return;
             }
         }
@@ -106,14 +106,14 @@ internal partial class AnimusManager
         if (anchorDistanceSquared > returnThreshold * returnThreshold)
         {
             var destination = ResolveReachableProtectedAnchorDestination(anchor.Position) ?? anchor.Position;
-            EnsureFateNavigation(destination, false, $"defend anchor {fate.FateId}", FateNavigationIntent.DefendAnchor);
+            EnsureFateNavigation(destination, false, $"防守点（{fate.FateId}）", FateNavigationIntent.DefendAnchor);
             var distance = MathF.Sqrt(anchorDistanceSquared);
-            _fateContext.AutomationStatus = $"Repositioning toward defended objective {anchor.Name.TextValue} in {FateMetadata.GetName(fate.FateId)} ({distance:F1}y).";
+            _fateContext.AutomationStatus = $"正在靠近“{FateMetadata.GetName(fate.FateId)}”中的保护目标{anchor.Name.TextValue}（距离 {distance:F1} 米）。";
             return;
         }
 
         StopFateOwnedNavigation();
-        _fateContext.AutomationStatus = $"Holding the defend area around {anchor.Name.TextValue} in {FateMetadata.GetName(fate.FateId)}.";
+        _fateContext.AutomationStatus = $"正在“{FateMetadata.GetName(fate.FateId)}”中守卫{anchor.Name.TextValue}周围的区域。";
     }
 
     private void DriveDefendWithoutResolvedAnchor(IFate fate)
@@ -124,13 +124,13 @@ internal partial class AnimusManager
         var returnThreshold = returning ? FateDefendReturnStopDistance : FateDefendReturnStartDistance;
         if (centerDistanceSquared > returnThreshold * returnThreshold)
         {
-            EnsureFateNavigation(centerDestination, false, $"Defend FATE center {fate.FateId}", FateNavigationIntent.DefendAnchor);
-            _fateContext.AutomationStatus = $"Defend FATE {FateMetadata.GetName(fate.FateId)} has no resolved protected objective; repositioning toward its center while waiting to reacquire one.";
+            EnsureFateNavigation(centerDestination, false, $"防守区域中心（{fate.FateId}）", FateNavigationIntent.DefendAnchor);
+            _fateContext.AutomationStatus = $"“{FateMetadata.GetName(fate.FateId)}”的保护目标尚未出现，正在前往任务中心。";
             return;
         }
 
         StopFateOwnedNavigation();
-        _fateContext.AutomationStatus = $"Defend FATE {FateMetadata.GetName(fate.FateId)} has no resolved protected objective; holding the combat area while waiting for objective pressure.";
+        _fateContext.AutomationStatus = $"尚未找到“{FateMetadata.GetName(fate.FateId)}”的保护目标，留在战斗区域等待敌人出现。";
     }
 
     private void PinFateDefendAnchor(ushort fateId, IGameObject npc)

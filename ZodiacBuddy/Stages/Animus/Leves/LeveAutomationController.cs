@@ -40,7 +40,7 @@ internal sealed class LeveAutomationController
         Context.AllowUnavailableReturn = allowUnavailableReturn;
         Context.CreditDeadline = DateTime.MinValue;
         Context.AutomationState = LeveAutomationState.TravelingToIssuer;
-        Context.AutomationStatus = $"Traveling to {issuerName}.";
+        Context.AutomationStatus = $"正在前往{issuerName}处。";
         ResetExecutionState();
     }
 
@@ -54,14 +54,14 @@ internal sealed class LeveAutomationController
         Context.AllowUnavailableReturn = false;
         Context.CreditDeadline = DateTime.MinValue;
         Context.AutomationState = LeveAutomationState.Idle;
-        Context.AutomationStatus = "Idle";
+        Context.AutomationStatus = "空闲";
         ResetExecutionState();
     }
 
     internal void BeginActive(string profileName)
     {
         Context.AutomationState = LeveAutomationState.Active;
-        Context.AutomationStatus = $"Leve active; running {profileName} profile.";
+        Context.AutomationStatus = $"已开始理符任务，正在执行{profileName}。";
         Context.VisitedMarkers.Clear();
         Context.NoObjectiveSince = DateTime.Now;
         Context.NextMarkerSweepAt = DateTime.MinValue;
@@ -84,10 +84,10 @@ internal sealed class LeveAutomationController
         Context.AutomationRunId = 0;
         Context.AutomationState = LeveAutomationState.Complete;
         Context.AutomationStatus = Context.DebugMode
-            ? $"LeveId={Context.AutomationTarget.LeveId} completed and reward collected."
+            ? $"理符任务（编号 {Context.AutomationTarget.LeveId}）已完成，报酬已领取。"
             : Context.RerollMode
-                ? $"Leve reroll completed with {Context.AutomationTarget.Name}."
-                : $"Book credit confirmed for {Context.AutomationTarget.Name}.";
+                ? $"已完成“{Context.AutomationTarget.Name}”，理符列表已刷新。"
+                : $"“{Context.AutomationTarget.Name}”已计入文书。";
         return Context.AutomationStatus;
     }
 

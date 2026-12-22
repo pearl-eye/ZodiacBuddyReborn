@@ -63,14 +63,14 @@ internal partial class AnimusManager
             {
                 TargetingHelper.PromoteAggroingEnemy();
                 StartFateRotationSolver();
-                _fateContext.AutomationStatus = $"Combat is blocking travel to {reason}; clearing incidental aggro before mounting.";
+                _fateContext.AutomationStatus = $"战斗中无法前往{reason}，先清理敌人再上坐骑。";
                 return;
             }
 
             TryMountForFateTravel();
             _fateContext.AutomationStatus = useMineGroundTravel
-                ? $"Mounting for ground travel through U'Ghamaro toward {reason}."
-                : $"Mounting for {reason}.";
+                ? $"正在骑乘坐骑，沿矿山地面路线前往{reason}。"
+                : $"正在骑乘坐骑前往{reason}。";
             return;
         }
 
@@ -78,7 +78,7 @@ internal partial class AnimusManager
         {
             TargetingHelper.PromoteAggroingEnemy();
             StartFateRotationSolver();
-            _fateContext.AutomationStatus = $"Combat is blocking flight to {reason}; clearing incidental aggro first.";
+            _fateContext.AutomationStatus = $"战斗中无法飞往{reason}，正在清理敌人。";
             return;
         }
 
@@ -194,7 +194,7 @@ internal partial class AnimusManager
                 return;
             }
 
-            FailFateAutomation($"FATE navigation ended with {result}.");
+            FailFateAutomation($"危命任务导航结束（{result.DisplayName()}）。");
             return;
         }
 
@@ -210,8 +210,8 @@ internal partial class AnimusManager
             _experimentalGrinderPullProbeUntil = DateTime.Now.AddMilliseconds(GrinderMultiPullProbeSettleMs);
             Service.PluginLog.Verbose(
                 $"[ZodiacBuddy/GRINDER-PULL] Reached close pull position for committed candidate {_experimentalGrinderPullCandidateId}; " +
-                $"candidate remains committed for a {GrinderMultiPullProbeSettleMs:F0}ms close-probe while RSR stays active. " +
-                "Transient RSR target changes will not hand movement back to BMR until the candidate actually joins pressure or the probe expires.");
+                $"已锁定目标，近距离观察 {GrinderMultiPullProbeSettleMs:F0} 毫秒，RSR 保持运行。" +
+                "目标进入战斗或观察超时前，即使 RSR 临时切换目标，也不会将移动交还 BMR。");
         }
 
         _fateContext.AutomationState = completedIntent == FateNavigationIntent.ResidualAggro
@@ -290,7 +290,7 @@ internal partial class AnimusManager
     {
         if (_fateContext.LandingRecoveryAttempts >= FateLandingRecoveryMaxAttempts)
         {
-            FailFateAutomation($"Could not find a landable position near the FATE arrival point after {FateLandingRecoveryMaxAttempts} recovery attempts.");
+            FailFateAutomation($"尝试 {FateLandingRecoveryMaxAttempts} 次后，仍未在危命任务到达点附近找到可降落的位置。");
             return;
         }
 
@@ -313,7 +313,7 @@ internal partial class AnimusManager
         _fateContext.NavigationIntent = FateNavigationIntent.LandingRecovery;
         _fateContext.NavigationFly = Svc.Condition[ConditionFlag.Mounted];
         _fateContext.NavigationActive = true;
-        _fateContext.AutomationStatus = $"Dismount blocked; moving to nearby landable ground (recovery {attempt + 1}/{FateLandingRecoveryMaxAttempts}).";
+        _fateContext.AutomationStatus = $"无法下坐骑，正在前往附近可降落的位置（{attempt + 1}/{FateLandingRecoveryMaxAttempts}）。";
         Service.PluginLog.Verbose($"[ZodiacBuddy/FATE] Landing recovery {attempt + 1}/{FateLandingRecoveryMaxAttempts} moving to {destination} on the local FATE layer near Y={anchor.Y:F1}.");
         if (StartSimpleMove(destination, _fateContext.NavigationFly, HandleFateLandingRecoveryNavigationResult, NavigationPurpose.FateTravel, NavigationRestartPolicy.PreserveFlight))
             return;
@@ -340,14 +340,14 @@ internal partial class AnimusManager
         {
             _fateContext.DismountQueued = true;
             _fateContext.DismountDeadline = DateTime.Now.AddMilliseconds(-FateDismountRecoveryMs);
-            _fateContext.AutomationStatus = $"Landing recovery ended with {result}; trying another nearby ground point.";
+            _fateContext.AutomationStatus = $"降落尝试结束（{result.DisplayName()}），正在寻找其他降落点。";
             Service.PluginLog.Verbose($"[ZodiacBuddy/FATE] Landing recovery ended with {result}; retrying.");
             return;
         }
 
         _fateContext.DismountQueued = false;
         _fateContext.DismountDeadline = DateTime.MinValue;
-        _fateContext.AutomationStatus = "Reached nearby walkable ground; retrying dismount.";
+        _fateContext.AutomationStatus = "已到达可通行的地面，正在重新尝试下坐骑。";
         Service.PluginLog.Verbose("[ZodiacBuddy/FATE] Landing recovery reached nearby ground; retrying dismount.");
         QueueFateDismount();
     }
@@ -396,8 +396,8 @@ internal partial class AnimusManager
             return true;
 
         var destination = ResolveFateEntryDestination(fate, false, out _, out _);
-        _fateContext.AutomationStatus = $"FATE participation registered; continuing the entry approach briefly while live objectives load in {FateMetadata.GetName(fate.FateId)} ({fate.FateId}).";
-        EnsureFateNavigation(destination, true, $"live FATE {fate.FateId}", FateNavigationIntent.FateEntry);
+        _fateContext.AutomationStatus = $"已确认参战，继续前进并等待“{FateMetadata.GetName(fate.FateId)}”（{fate.FateId}）的目标出现。";
+        EnsureFateNavigation(destination, true, $"危命任务（{fate.FateId}）", FateNavigationIntent.FateEntry);
         return true;
     }
 
@@ -426,9 +426,9 @@ internal partial class AnimusManager
             return false;
 
         _fateContext.AutomationStatus = participationRegistered
-            ? $"FATE participation registered; continuing toward {anchorDescription} before landing in {FateMetadata.GetName(fate.FateId)} ({fate.FateId})."
-            : $"Live objective loaded; redirecting entry toward {anchorDescription} in {FateMetadata.GetName(fate.FateId)} ({fate.FateId}).";
-        EnsureFateNavigation(destination, true, $"{anchorDescription} in live FATE {fate.FateId}", FateNavigationIntent.FateEntryAnchor);
+            ? $"已确认参战，继续接近{anchorDescription}后在“{FateMetadata.GetName(fate.FateId)}”（{fate.FateId}）内降落。"
+            : $"目标已出现，正在转向“{FateMetadata.GetName(fate.FateId)}”（{fate.FateId}）中的{anchorDescription}。";
+        EnsureFateNavigation(destination, true, $"危命任务（{fate.FateId}）中的{anchorDescription}", FateNavigationIntent.FateEntryAnchor);
         return true;
     }
 
@@ -463,7 +463,7 @@ internal partial class AnimusManager
             if (anchorDestination is Vector3 destination)
             {
                 intent = FateNavigationIntent.FateEntryAnchor;
-                anchorDescription = $"{source} '{anchor.Name.TextValue}'";
+                anchorDescription = $"{source}“{anchor.Name.TextValue}”";
                 return destination;
             }
         }
@@ -501,23 +501,23 @@ internal partial class AnimusManager
             if (TryGetStickyCollectObjective(fate.FateId, out var stickyCollectObjective))
             {
                 resolved = stickyCollectObjective;
-                source = "sticky Collect objective";
+                source = "已锁定的交纳对象";
             }
             else
             {
                 resolved = FateTargeting.GetNearestEventObject(fate.FateId);
                 if (resolved != null)
-                    source = "Collect objective";
+                    source = "交纳对象";
                 else if (TryGetStickyEntryEnemy(fate.FateId, out var stickyCollectEnemy))
                 {
                     resolved = stickyCollectEnemy;
-                    source = "sticky Collect acquisition target";
+                    source = "已锁定的收集目标";
                 }
                 else
                 {
                     resolved = FateTargeting.GetNearestCombatTarget(fate.FateId, 0);
                     if (resolved != null)
-                        source = "Collect acquisition target";
+                        source = "收集目标";
                 }
             }
         }
@@ -527,13 +527,13 @@ internal partial class AnimusManager
             if (resolved == null && TryGetStickyEntryEnemy(fate.FateId, out var stickyDefendEnemy))
             {
                 resolved = stickyDefendEnemy;
-                source = "sticky Defend combat target";
+                source = "已锁定的防守目标";
             }
             if (resolved == null)
             {
                 resolved = FateTargeting.GetBestCombatTarget(fate.FateId, 0);
                 if (resolved != null)
-                    source = "Defend combat target";
+                    source = "防守目标";
             }
         }
         else if (IsEscortFate(fate.FateId))
@@ -542,13 +542,13 @@ internal partial class AnimusManager
             if (resolved == null && TryGetStickyEntryEnemy(fate.FateId, out var stickyEscortEnemy))
             {
                 resolved = stickyEscortEnemy;
-                source = "sticky Escort combat target";
+                source = "已锁定的护送战斗目标";
             }
             if (resolved == null)
             {
                 resolved = FateTargeting.GetBestCombatTarget(fate.FateId, 0);
                 if (resolved != null)
-                    source = "Escort combat target";
+                    source = "护送战斗目标";
             }
         }
         else
@@ -557,18 +557,18 @@ internal partial class AnimusManager
             if (preferred != null)
             {
                 resolved = preferred;
-                source = "priority combat target";
+                source = "优先战斗目标";
             }
             else if (TryGetStickyEntryEnemy(fate.FateId, out var stickyEnemy))
             {
                 resolved = stickyEnemy;
-                source = "sticky combat target";
+                source = "已锁定的战斗目标";
             }
             else
             {
                 resolved = FateTargeting.GetBestCombatTarget(fate.FateId, 0);
                 if (resolved != null)
-                    source = "combat target";
+                    source = "战斗目标";
             }
         }
 

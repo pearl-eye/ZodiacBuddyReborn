@@ -108,7 +108,7 @@ internal partial class AnimusManager
 
             if (relicNote->IsLeveComplete(target.LeveSlot))
             {
-                Service.Plugin.PrintStepProgress($"{target.Name} is already complete in this book.");
+                Service.Plugin.PrintStepProgress($"本卷中的“{target.Name}”已完成。");
                 return false;
             }
         }
@@ -158,7 +158,7 @@ internal partial class AnimusManager
             var relicNote = RelicNote.Instance();
             if (relicNote != null && relicNote->RelicNoteId != 0 && relicNote->RelicNoteId != _leveContext.BookId)
             {
-                FailLeveAutomation($"The active Trials of the Braves book changed while {_leveContext.AutomationTarget.Name} was running.");
+                FailLeveAutomation($"执行“{_leveContext.AutomationTarget.Name}”期间，当前黄道文书已更换。");
                 return;
             }
         }
@@ -211,10 +211,10 @@ internal partial class AnimusManager
         _automationRun.Cancel();
         _leveAutomation.Complete();
         Service.Plugin.PrintStepProgress(_leveContext.DebugMode
-            ? $"Leve automation test completed for {_leveContext.AutomationTarget.Name}."
+            ? $"理符任务“{_leveContext.AutomationTarget.Name}”自动化测试完成。"
             : _leveContext.RerollMode
-                ? $"Leve reroll completed with {_leveContext.AutomationTarget.Name}."
-                : $"Book credit confirmed for {_leveContext.AutomationTarget.Name}.");
+                ? $"已完成“{_leveContext.AutomationTarget.Name}”，理符列表已刷新。"
+                : $"“{_leveContext.AutomationTarget.Name}”已计入文书。");
     }
 
     private void FailLeveAutomation(string message)

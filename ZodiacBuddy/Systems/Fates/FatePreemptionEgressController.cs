@@ -66,7 +66,7 @@ internal sealed class FatePreemptionEgressController
         fateRadius = Math.Max(1f, radius);
         IsActive = true;
         state = EgressState.Idle;
-        Status = "Preparing terrain-aware FATE egress.";
+        Status = "正在根据地形规划撤离路线。";
     }
 
     internal FateEgressOutcome Tick(Vector3 playerPosition, bool inCombat)
@@ -76,7 +76,7 @@ internal sealed class FatePreemptionEgressController
 
         if (state == EgressState.Pathfinding && IsSafe(playerPosition, inCombat))
         {
-            BeginStop(StopDisposition.Safe, "combat cleared after leaving the FATE while pathfinding", DateTime.Now);
+            BeginStop(StopDisposition.Safe, "寻路期间已离开任务区域并脱战", DateTime.Now);
             return FateEgressOutcome.Running;
         }
 
@@ -86,14 +86,14 @@ internal sealed class FatePreemptionEgressController
                 if (IsSafe(playerPosition, inCombat))
                 {
                     IsActive = false;
-                    Status = "Outside the filler FATE and combat is clear.";
+                    Status = "已离开临时危命任务区域并脱战。";
                     return FateEgressOutcome.Safe;
                 }
 
                 if (!StartNextPath(playerPosition))
                 {
                     IsActive = false;
-                    Status = "No reachable outward egress route could be generated.";
+                    Status = "无法生成可通行的撤离路线。";
                     return FateEgressOutcome.Failed;
                 }
                 return FateEgressOutcome.Running;
@@ -144,7 +144,7 @@ internal sealed class FatePreemptionEgressController
         if (now >= stateDeadline)
         {
             ++candidateAttempt;
-            BeginStop(StopDisposition.Retry, $"pathfinding exceeded {PathfindTimeoutSeconds:F0}s", now);
+            BeginStop(StopDisposition.Retry, $"寻路超过 {PathfindTimeoutSeconds:F0} 秒", now);
             return;
         }
 
@@ -156,7 +156,7 @@ internal sealed class FatePreemptionEgressController
             if (pathTask.IsCanceled)
             {
                 ++candidateAttempt;
-                BeginStop(StopDisposition.Retry, "scoped path request was cancelled", now);
+                BeginStop(StopDisposition.Retry, "已取消寻路请求", now);
                 return;
             }
 
@@ -164,14 +164,14 @@ internal sealed class FatePreemptionEgressController
             if (path.Count == 0)
             {
                 ++candidateAttempt;
-                BeginStop(StopDisposition.Retry, "vnav returned an empty egress path", now);
+                BeginStop(StopDisposition.Retry, "vnav 返回的撤离路线为空", now);
                 return;
             }
 
             if (PathRegressesTowardFate(path, playerPosition))
             {
                 ++candidateAttempt;
-                BeginStop(StopDisposition.Retry, "candidate path regressed toward the filler FATE instead of escaping it", now);
+                BeginStop(StopDisposition.Retry, "候选路线折返任务区域", now);
                 return;
             }
 
@@ -182,13 +182,13 @@ internal sealed class FatePreemptionEgressController
             progressDeadline = now.AddSeconds(MovementProgressTimeoutSeconds);
             movementStartedAt = now;
             state = EgressState.Moving;
-            Status = $"Escaping filler FATE toward {FormatPosition(destination)}.";
+            Status = $"正在向 {FormatPosition(destination)} 撤离。";
             Service.PluginLog.Verbose($"[ZodiacBuddy/FATE] Filler egress vnav path started with {path.Count} scoped point(s) toward {FormatPosition(destination)}.");
         }
         catch (Exception exception)
         {
             ++candidateAttempt;
-            BeginStop(StopDisposition.Retry, $"pathfinding failed: {exception.Message}", now);
+            BeginStop(StopDisposition.Retry, $"寻路失败（{exception.Message}）", now);
         }
     }
 
@@ -197,7 +197,7 @@ internal sealed class FatePreemptionEgressController
         var now = DateTime.Now;
         if (IsSafe(playerPosition, inCombat))
         {
-            BeginStop(StopDisposition.Safe, "outside the FATE boundary and combat cleared", now);
+            BeginStop(StopDisposition.Safe, "已离开任务范围并脱战", now);
             return;
         }
 
@@ -209,7 +209,7 @@ internal sealed class FatePreemptionEgressController
         else if (now >= progressDeadline)
         {
             ++candidateAttempt;
-            BeginStop(StopDisposition.Retry, $"player made less than {ProgressDistance:F1}y progress for {MovementProgressTimeoutSeconds:F0}s", now);
+            BeginStop(StopDisposition.Retry, $"角色在 {MovementProgressTimeoutSeconds:F0} 秒内移动不足 {ProgressDistance:F1} 米", now);
             return;
         }
 
@@ -228,7 +228,7 @@ internal sealed class FatePreemptionEgressController
         else
             ++candidateAttempt;
 
-        BeginStop(StopDisposition.Retry, arrived ? $"egress segment reached after {moved:F1}y" : $"egress path ended after {moved:F1}y", now);
+        BeginStop(StopDisposition.Retry, arrived ? $"移动 {moved:F1} 米后抵达分段终点" : $"移动 {moved:F1} 米后撤离路线结束", now);
     }
 
     private FateEgressOutcome TickStopping(Vector3 playerPosition, bool inCombat)
@@ -255,7 +255,7 @@ internal sealed class FatePreemptionEgressController
         {
             IsActive = false;
             state = EgressState.Idle;
-            Status = "Outside the filler FATE and combat is clear.";
+            Status = "已离开临时危命任务区域并脱战。";
             Service.PluginLog.Verbose($"[ZodiacBuddy/FATE] Filler egress completed safely ({stopReason}).");
             stopReason = string.Empty;
             return FateEgressOutcome.Safe;
@@ -266,15 +266,15 @@ internal sealed class FatePreemptionEgressController
             IsActive = false;
             state = EgressState.Idle;
             Status = candidateAttempt >= MaxCandidateAttempts
-                ? $"Filler egress exhausted {MaxCandidateAttempts} terrain/path attempts."
-                : $"Filler egress failed: {stopReason}.";
+                ? $"已尝试 {MaxCandidateAttempts} 次，仍无法撤离。"
+                : $"撤离失败（{stopReason}）。";
             Service.PluginLog.Warning($"[ZodiacBuddy/FATE] Filler egress failed ({stopReason}); candidateAttempts={candidateAttempt}/{MaxCandidateAttempts}.");
             stopReason = string.Empty;
             return FateEgressOutcome.Failed;
         }
 
         state = EgressState.Idle;
-        Status = $"Continuing filler egress after {stopReason}.";
+        Status = $"{stopReason}，继续撤离。";
         stopReason = string.Empty;
         return FateEgressOutcome.Running;
     }
@@ -317,7 +317,7 @@ internal sealed class FatePreemptionEgressController
                 destination = resolved;
                 state = EgressState.Pathfinding;
                 stateDeadline = DateTime.Now.AddSeconds(PathfindTimeoutSeconds);
-                Status = $"Pathfinding out of filler FATE toward {FormatPosition(resolved)}.";
+                Status = $"正在规划前往 {FormatPosition(resolved)} 的撤离路线。";
                 Service.PluginLog.Verbose($"[ZodiacBuddy/FATE] Scoped filler-egress pathfinding started candidate={candidateAttempt + 1}/{MaxCandidateAttempts} destination={FormatPosition(resolved)} centerDistance={HorizontalDistance(playerPosition, fateCenter):F1}y radius={fateRadius:F1}y.");
                 return true;
             }
@@ -406,7 +406,7 @@ internal sealed class FatePreemptionEgressController
             StopOwnedVnavActivity();
         state = EgressState.Stopping;
         stateDeadline = now.AddSeconds(StopRetrySeconds);
-        Status = "Stopping filler-egress vnav before the next handoff.";
+        Status = "正在停止 vnav 撤离导航，准备切换任务。";
     }
 
     private bool IsOwnedVnavActive()

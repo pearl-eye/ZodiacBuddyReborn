@@ -115,9 +115,9 @@ internal sealed class BookAutomationCoordinator
             return;
 
         State.FateTerritoryDwellUntil = DateTime.Now.AddSeconds(fateTerritoryDwellSeconds);
-        State.AutomationStatus = "No deterministic book work remains; waiting for required FATEs before another zone sweep.";
+        State.AutomationStatus = "仅剩危命任务，等待目标出现后再检查各区域。";
         Service.PluginLog.Verbose($"[ZodiacBuddy/BOOK] No deterministic work remains. Waiting {fateTerritoryDwellSeconds}s in the current territory before sweeping remaining FATE zones again.");
-        Service.Plugin.PrintStepProgress($"No required FATE is active. Waiting {fateTerritoryDwellSeconds}s before checking the remaining FATE zones again.");
+        Service.Plugin.PrintStepProgress($"所需的危命任务尚未出现，{fateTerritoryDwellSeconds} 秒后再次检查剩余区域。");
     }
 
     internal unsafe bool TrySelectNextWork(RelicNote* relicNote, BraveBook book, out BookWorkSelection selection)
@@ -215,7 +215,7 @@ internal sealed class BookAutomationCoordinator
                 return true;
             }
 
-            State.PlannerBlockReason = $"All remaining book leves are unavailable in offer generation {State.LeveOfferGeneration}, and no untried known supported leve remains to force a reroll.";
+            State.PlannerBlockReason = $"第 {State.LeveOfferGeneration} 轮列表中没有可接取的文书理符，也没有其他可用于刷新列表的理符。";
         }
 
         selection = default;

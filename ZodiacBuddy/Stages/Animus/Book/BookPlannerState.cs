@@ -10,7 +10,7 @@ internal sealed class BookPlannerState
     internal BookAutomationState AutomationState = BookAutomationState.Idle;
     internal uint AutomationBookId;
     internal string AutomationBookName = string.Empty;
-    internal string AutomationStatus = "Idle.";
+    internal string AutomationStatus = "空闲";
     internal BookObjectiveKind CurrentObjectiveKind = BookObjectiveKind.None;
     internal IBraveObjectiveDefinition? CurrentObjective;
     internal int CompletedObjectives;

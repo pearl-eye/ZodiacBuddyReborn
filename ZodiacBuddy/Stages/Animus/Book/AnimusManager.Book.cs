@@ -67,27 +67,27 @@ internal partial class AnimusManager
 
         if (!Service.Configuration.IsAtmaManagerEnabled)
         {
-            ZodiacBuddyPlugin.PrintError("Enable Atma Manager before starting book automation.");
+            ZodiacBuddyPlugin.PrintError("请先勾选“启用黄道文书助手”，再开始自动执行文书。");
             return false;
         }
 
         if (!Svc.ClientState.IsLoggedIn || IsBookAutomationTransitionBlocked())
         {
-            ZodiacBuddyPlugin.PrintError("Book automation can only be started while logged in and outside a duty/zone transition.");
+            ZodiacBuddyPlugin.PrintError("请登录游戏，待副本或区域切换结束后再开始执行文书。");
             return false;
         }
 
         var relicNote = RelicNote.Instance();
         if (relicNote == null || relicNote->RelicNoteId == 0)
         {
-            ZodiacBuddyPlugin.PrintError("No active Trials of the Braves book could be resolved.");
+            ZodiacBuddyPlugin.PrintError("未找到当前持有的黄道文书。");
             return false;
         }
 
         var bookId = relicNote->RelicNoteId;
         if (!BraveBook.TryGetValue(bookId, out var book))
         {
-            ZodiacBuddyPlugin.PrintError($"No ZodiacBuddy book data is available for RelicNoteId={bookId}.");
+            ZodiacBuddyPlugin.PrintError($"找不到编号为 {bookId} 的黄道文书数据。");
             return false;
         }
 
@@ -105,17 +105,17 @@ internal partial class AnimusManager
         if (_bookState.TotalObjectives > 0 && _bookState.CompletedObjectives >= _bookState.TotalObjectives)
         {
             _bookState.AutomationState = BookAutomationState.Completed;
-            _bookState.AutomationStatus = $"{book.Name} is already complete.";
+            _bookState.AutomationStatus = $"{book.Name}已完成。";
             Service.PluginLog.Verbose($"[ZodiacBuddy/BOOK] bookId={bookId} name='{book.Name}' is already complete ({_bookState.CompletedObjectives}/{_bookState.TotalObjectives}).");
             Service.Plugin.PrintStepProgress(_bookState.AutomationStatus);
             return true;
         }
 
         _bookState.AutomationState = BookAutomationState.Running;
-        _bookState.AutomationStatus = $"Starting {book.Name} from {_bookState.CompletedObjectives}/{_bookState.TotalObjectives} completed objectives.";
+        _bookState.AutomationStatus = $"开始执行{book.Name}，已完成 {_bookState.CompletedObjectives}/{_bookState.TotalObjectives} 项。";
         LogBookProgressSnapshot(relicNote, book, "start");
         LogBookSlotSnapshot(relicNote, book);
-        Service.Plugin.PrintStepProgress($"Starting {book.Name} ({_bookState.CompletedObjectives}/{_bookState.TotalObjectives} complete).");
+        Service.Plugin.PrintStepProgress(_bookState.AutomationStatus);
         Svc.Framework.Update -= TickBookAutomation;
         Svc.Framework.Update += TickBookAutomation;
         AdvanceBookAutomation();
@@ -127,7 +127,7 @@ internal partial class AnimusManager
         if (_bookState.AutomationState != BookAutomationState.Running)
             return;
 
-        FinishBookAutomation(BookAutomationState.Cancelled, "Book automation stopped.", true);
+        FinishBookAutomation(BookAutomationState.Cancelled, "已停止自动执行文书。", true);
     }
 
     private void CancelBookAutomationForManualObjective()
@@ -136,12 +136,12 @@ internal partial class AnimusManager
             return;
 
         Svc.Framework.Update -= TickBookAutomation;
-        StopBookFateGrinding("manual book objective selected", true);
+        StopBookFateGrinding("已手动选择文书目标", true);
         if (_bookState.CurrentObjectiveKind == BookObjectiveKind.Dungeon && _dungeonAutoDutyStarted && !AutoDutyIpc.IsStopped())
             AutoDutyIpc.Stop();
         CancelActiveRun();
         _bookState.AutomationState = BookAutomationState.Cancelled;
-        _bookState.AutomationStatus = "Book automation stopped because a book objective was selected manually.";
+        _bookState.AutomationStatus = "已手动选择目标，停止自动执行文书。";
         _bookState.CurrentObjectiveKind = BookObjectiveKind.None;
         _bookState.CurrentObjective = null;
         _bookState.CurrentFateProbe = false;
@@ -238,7 +238,7 @@ internal partial class AnimusManager
     private void FinishBookAutomation(BookAutomationState state, string status, bool cancelObjective)
     {
         Svc.Framework.Update -= TickBookAutomation;
-        StopBookFateGrinding("book automation finished", cancelObjective);
+        StopBookFateGrinding("文书执行结束", cancelObjective);
 
         if (cancelObjective)
         {

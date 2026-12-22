@@ -4,9 +4,9 @@ param(
     [string]$DalamudPath = $(if ($env:DALAMUD_HOME) { $env:DALAMUD_HOME } else { Join-Path $env:APPDATA 'XIVLauncherCN\addon\Hooks\dev' }),
     [string]$OutputDirectory = 'artifacts',
     [ValidatePattern('^\d+\.\d+\.\d+\.\d+$')]
-    [string]$Version = '7.5.6.2',
+    [string]$Version = '7.5.6.1',
     [ValidateRange(1, 65535)]
-    [int]$Revision = 1,
+    [int]$Revision = 3,
     [string]$DotnetCommand = 'dotnet',
     [switch]$NoRestore
 )

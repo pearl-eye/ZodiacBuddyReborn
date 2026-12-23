@@ -4,9 +4,9 @@ param(
     [string]$DalamudPath = $(if ($env:DALAMUD_HOME) { $env:DALAMUD_HOME } else { Join-Path $env:APPDATA 'XIVLauncherCN\addon\Hooks\dev' }),
     [string]$OutputDirectory = 'artifacts',
     [ValidatePattern('^\d+\.\d+\.\d+\.\d+$')]
-    [string]$Version = '7.5.6.1',
+    [string]$Version,
     [ValidateRange(1, 65535)]
-    [int]$Revision = 4,
+    [int]$Revision = 2,
     [string]$DotnetCommand = 'dotnet',
     [switch]$NoRestore
 )
@@ -37,6 +37,9 @@ if ($outputRoot -eq $repositoryRoot) {
 Push-Location $repositoryRoot
 try {
     $project = Join-Path $repositoryRoot 'ZodiacBuddy/ZodiacBuddy.csproj'
+    if (!$Version) {
+        $Version = ([xml](Get-Content -LiteralPath $project -Raw)).Project.PropertyGroup.Version
+    }
     $buildArgs = @(
         'build', $project,
         '--configuration', 'Release',

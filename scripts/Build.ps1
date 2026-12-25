@@ -6,7 +6,7 @@ param(
     [ValidatePattern('^\d+\.\d+\.\d+\.\d+$')]
     [string]$Version,
     [ValidateRange(1, 65535)]
-    [int]$Revision = 2,
+    [int]$Revision = 3,
     [string]$DotnetCommand = 'dotnet',
     [switch]$NoRestore
 )

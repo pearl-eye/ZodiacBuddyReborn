@@ -73,7 +73,7 @@ internal static class AutoDutyIpc
         try { _stop?.InvokeAction(); } catch (IpcError) { /* swallow */ }
     }
 
-    private const int DutyExitDelayMilliseconds = 5000;
+    private const int DutyExitDelayMilliseconds = 2000;
 
     public static bool StartInstance(uint territoryId, DutyMode dutyMode, bool useBareMode = true)
     {

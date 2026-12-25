@@ -160,8 +160,10 @@ internal partial class AnimusManager : IDisposable {
         _advancedUnstuck.Completed += OnUnstuckCompleteHandler;
 
         Service.AddonLifecycle.RegisterListener(AddonEvent.PostReceiveEvent, "RelicNoteBook", ReceiveEventDetour);
+        Service.ChatGui.ChatMessage += OnLeveChatMessage;
     }
     public void Dispose() {
+        Service.ChatGui.ChatMessage -= OnLeveChatMessage;
         Svc.Framework.Update -= TickBookAutomation;
         Svc.Framework.Update -= TickFateGrinding;
         CancelActiveRun();

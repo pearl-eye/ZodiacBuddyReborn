@@ -224,7 +224,8 @@ internal partial class AnimusManager
                     _bookState.CurrentLeveReroll ? 0 : _bookState.AutomationBookId,
                     false,
                     allowUnavailableReturn: true,
-                    rerollMode: _bookState.CurrentLeveReroll),
+                    rerollMode: _bookState.CurrentLeveReroll,
+                    drivenByBookPlanner: true),
             _ => false,
         };
     }

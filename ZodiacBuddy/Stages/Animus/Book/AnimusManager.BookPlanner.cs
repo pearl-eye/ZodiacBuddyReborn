@@ -129,7 +129,7 @@ internal partial class AnimusManager
         Service.Plugin.PrintStepProgress($"下一项　{GetCurrentBookObjectiveLabel()}");
 
         if (!DispatchCurrentBookObjective())
-            FailBookAutomation($"无法开始执行{GetCurrentBookObjectiveLabel()}。");
+            FailBookAutomation(GetCurrentBookObjectiveFailureReason($"无法开始执行{GetCurrentBookObjectiveLabel()}。"));
     }
     private unsafe void HandleBookExchangeObjective()
     {
@@ -251,7 +251,7 @@ internal partial class AnimusManager
 
             if (_leveAutomation.State is LeveAutomationState.Failed or LeveAutomationState.Idle)
             {
-                FailBookAutomation($"用于刷新列表的理符任务“{rerollTarget.Name}”已中断。");
+                FailBookAutomation(GetCurrentBookObjectiveFailureReason($"用于刷新列表的理符任务“{rerollTarget.Name}”已中断。"));
                 return true;
             }
 
@@ -328,12 +328,22 @@ internal partial class AnimusManager
 
         if (HasCurrentBookObjectiveFailed())
         {
-            FailBookAutomation($"{GetCurrentBookObjectiveLabel()}已中断，尚未计入文书。");
+            FailBookAutomation(GetCurrentBookObjectiveFailureReason($"{GetCurrentBookObjectiveLabel()}已中断，尚未计入文书。"));
             return true;
         }
 
         UpdateCurrentBookObjectiveStatus(relicNote);
         return true;
+    }
+
+    private string GetCurrentBookObjectiveFailureReason(string fallback)
+    {
+        if (_bookState.CurrentObjectiveKind == BookObjectiveKind.Leve
+            && _leveAutomation.State == LeveAutomationState.Failed
+            && !string.IsNullOrWhiteSpace(_leveAutomation.Status))
+            return _leveAutomation.Status;
+
+        return fallback;
     }
 
     private unsafe bool HandleFateTerritoryDwellWait(RelicNote* relicNote, BraveBook book)

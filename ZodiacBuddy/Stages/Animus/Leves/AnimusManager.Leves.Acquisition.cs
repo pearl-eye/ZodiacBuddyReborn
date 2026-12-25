@@ -1,5 +1,7 @@
+using Dalamud.Game.Chat;
 using Dalamud.Game.ClientState.Conditions;
 using Dalamud.Game.ClientState.Objects.Types;
+using Dalamud.Game.Text;
 using Dalamud.Memory;
 using Dalamud.Plugin.Services;
 using ECommons;
@@ -29,8 +31,91 @@ namespace ZodiacBuddy.Stages.Animus;
 
 internal partial class AnimusManager
 {
+    private const int LeveAcceptSyncGraceMs = 2500;
+    private const int LeveFailureCloseTimeoutMs = 2500;
+
+    private enum LeveAllowanceCheckStatus { Allowed, DataUnavailable, Exhausted }
+
+    private static unsafe LeveAllowanceCheckStatus CheckLeveAllowanceForAcquisition(
+        LeveObjectiveDefinition target, bool rerollMode, out string message)
+    {
+        var questManager = QuestManager.Instance();
+        if (questManager == null)
+        {
+            message = "暂时无法读取理符受理限额，请等待角色数据加载完成后重试。";
+            return LeveAllowanceCheckStatus.DataUnavailable;
+        }
+
+        message = string.Empty;
+        if (IsLeveAccepted(target.LeveId, out _))
+            return LeveAllowanceCheckStatus.Allowed;
+
+        if (questManager->NumLeveAllowances == 0)
+        {
+            message = rerollMode
+                ? $"理符受理限额不足（当前剩余 0），无法接取用于刷新列表的理符任务“{target.Name}”，已停止自动执行。"
+                : $"理符受理限额不足（当前剩余 0），无法接取“{target.Name}”，已停止自动执行。";
+            return LeveAllowanceCheckStatus.Exhausted;
+        }
+        return LeveAllowanceCheckStatus.Allowed;
+    }
+
+    private void OnLeveChatMessage(IHandleableChatMessage message)
+    {
+        var runId = _leveContext.AutomationRunId;
+        if (runId == 0 || !_automationRun.IsActive(runId) || _leveContext.AutomationState != LeveAutomationState.Acquiring
+            || !string.IsNullOrEmpty(_leveContext.PendingFailureMessage) || message.LogKind != XivChatType.ErrorMessage)
+            return;
+
+        // CN LogMessage 1432
+        var text = message.OriginalMessage.ToString().Trim();
+        if (!text.Contains("理符受理限额不足", StringComparison.Ordinal))
+            return;
+
+        _leveContext.AllowanceExhaustedRunId = runId;
+        _leveContext.AllowanceExhaustedChatText = text;
+        _leveContext.AllowanceExhaustedNotified = true;
+    }
+
+    private void BeginLeveFailureClose(string reason)
+    {
+        _leveContext.PendingFailureMessage = reason;
+        _leveContext.FailureCloseStartedAt = DateTime.Now;
+        _leveContext.AutomationStatus = reason;
+    }
+
+    private unsafe void DriveLeveFailureClose()
+    {
+        var issuerInteraction = Svc.Condition[ConditionFlag.OccupiedInQuestEvent]
+            || (GenericHelpers.TryGetAddonByName<AtkUnitBase>("GuildLeve", out var guild) && guild != null && guild->IsVisible)
+            || (GenericHelpers.TryGetAddonByName<AtkUnitBase>("JournalDetail", out var journal) && journal != null && journal->IsVisible);
+        if (issuerInteraction)
+        {
+            var promptOpen = GenericHelpers.TryGetAddonByName<AtkUnitBase>("SelectYesno", out var prompt)
+                && prompt != null && prompt->IsVisible;
+            if (promptOpen && GenericHelpers.IsAddonReady(prompt) && EzThrottler.Throttle("ZBR_LeveFailureNo", 700))
+                new AddonMaster.SelectYesno(prompt).No();
+
+            if ((promptOpen || TryExitLeveIssuerUi("after allowance failure"))
+                && (DateTime.Now - _leveContext.FailureCloseStartedAt).TotalMilliseconds < LeveFailureCloseTimeoutMs)
+                return;
+        }
+
+        var reason = _leveContext.PendingFailureMessage;
+        var drivenByBookPlanner = _leveContext.DrivenByBookPlanner;
+        FailLeveAutomation(reason);
+        if (!drivenByBookPlanner)
+            ZodiacBuddyPlugin.PrintError(reason);
+    }
+
     private unsafe void DriveLeveAcquisition()
     {
+        if (!string.IsNullOrEmpty(_leveContext.PendingFailureMessage))
+        {
+            DriveLeveFailureClose();
+            return;
+        }
+
         if (IsLeveAccepted(_leveContext.AutomationTarget.LeveId, out _))
         {
             if (_leveContext.AcquireCompletedAt == DateTime.MinValue)
@@ -51,19 +136,44 @@ internal partial class AnimusManager
             return;
         }
 
+        if (_leveContext.AllowanceExhaustedNotified && _leveContext.AllowanceExhaustedRunId == _leveContext.AutomationRunId)
+        {
+            BeginLeveFailureClose($"{_leveContext.AllowanceExhaustedChatText} 无法接取“{_leveContext.AutomationTarget.Name}”，已停止自动执行。");
+            return;
+        }
+
+        // Both the allowance count and the accepted quest list can lag behind the request.
+        if (_leveContext.AcceptRequestedAt != DateTime.MinValue)
+        {
+            if ((DateTime.Now - _leveContext.AcceptRequestedAt).TotalMilliseconds < LeveAcceptSyncGraceMs)
+            {
+                _leveContext.AutomationStatus = "正在等待服务器同步理符接取结果。";
+                if (!_leveContext.AcceptConfirmClicked)
+                    TryConfirmLeveAcquisition();
+                return;
+            }
+
+            _leveContext.AcceptRequestedAt = DateTime.MinValue;
+            _leveContext.AcceptConfirmClicked = false;
+        }
+
+        var allowance = CheckLeveAllowanceForAcquisition(_leveContext.AutomationTarget, _leveContext.RerollMode, out var allowanceMessage);
+        if (allowance == LeveAllowanceCheckStatus.DataUnavailable)
+        {
+            _leveContext.AutomationStatus = allowanceMessage;
+            return;
+        }
+        if (allowance == LeveAllowanceCheckStatus.Exhausted)
+        {
+            BeginLeveFailureClose(allowanceMessage);
+            return;
+        }
+
         if (TryDriveLeveTalk())
             return;
 
-        if (GenericHelpers.TryGetAddonByName<AtkUnitBase>("SelectYesno", out var yesNo) && yesNo != null && GenericHelpers.IsAddonReady(yesNo))
-        {
-            if (EzThrottler.Throttle("ZBR_LeveAcquireYesNo", 700))
-            {
-                var master = new AddonMaster.SelectYesno(yesNo);
-                Service.PluginLog.Verbose($"[ZodiacBuddy/LEVE] Acquisition SelectYesno prompt='{master.Text}'. Choosing Yes.");
-                master.Yes();
-            }
+        if (TryConfirmLeveAcquisition())
             return;
-        }
 
         if (GenericHelpers.TryGetAddonByName<AtkUnitBase>("GuildLeve", out var guildLeve) && guildLeve != null && GenericHelpers.IsAddonReady(guildLeve))
         {
@@ -109,6 +219,23 @@ internal partial class AnimusManager
             Service.PluginLog.Verbose($"[ZodiacBuddy/LEVE] Interacted with issuer '{issuer.Name.TextValue}' for LeveId={_leveContext.AutomationTarget.LeveId}.");
         }
     }
+
+    private unsafe bool TryConfirmLeveAcquisition()
+    {
+        if (!GenericHelpers.TryGetAddonByName<AtkUnitBase>("SelectYesno", out var yesNo) || yesNo == null || !GenericHelpers.IsAddonReady(yesNo))
+            return false;
+
+        if (EzThrottler.Throttle("ZBR_LeveAcquireYesNo", 700))
+        {
+            var master = new AddonMaster.SelectYesno(yesNo);
+            Service.PluginLog.Verbose($"[ZodiacBuddy/LEVE] Acquisition SelectYesno prompt='{master.Text}'. Choosing Yes.");
+            _leveContext.AcceptConfirmClicked = true;
+            _leveContext.AcceptRequestedAt = DateTime.Now;
+            master.Yes();
+        }
+        return true;
+    }
+
     private unsafe void DriveGuildLeveSelection(AtkUnitBase* guildLeve)
     {
         var targetName = _leveContext.AutomationTarget.Name.Trim();
@@ -122,7 +249,21 @@ internal partial class AnimusManager
             var journal = new AddonMaster.JournalDetail(journalDetail);
             if (EzThrottler.Throttle("ZBR_LeveAcceptExact", 800))
             {
+                var allowance = CheckLeveAllowanceForAcquisition(_leveContext.AutomationTarget, _leveContext.RerollMode, out var allowanceMessage);
+                if (allowance == LeveAllowanceCheckStatus.Exhausted)
+                {
+                    BeginLeveFailureClose(allowanceMessage);
+                    return;
+                }
+                if (allowance == LeveAllowanceCheckStatus.DataUnavailable)
+                {
+                    _leveContext.AutomationStatus = allowanceMessage;
+                    return;
+                }
+
                 Service.PluginLog.Verbose($"[ZodiacBuddy/LEVE] Accepting exact LeveId={_leveContext.AutomationTarget.LeveId} from JournalDetail.");
+                _leveContext.AcceptRequestedAt = DateTime.Now;
+                _leveContext.AcceptConfirmClicked = false;
                 journal.AcceptMap();
             }
             return;

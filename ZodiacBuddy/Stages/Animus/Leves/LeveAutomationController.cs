@@ -30,11 +30,12 @@ internal sealed class LeveAutomationController
             or LeveAutomationState.Unavailable
             or LeveAutomationState.Failed;
 
-    internal void Begin(LeveObjectiveDefinition target, long runId, uint bookId, bool debugMode, bool rerollMode, bool allowUnavailableReturn, string issuerName)
+    internal void Begin(LeveObjectiveDefinition target, long runId, uint bookId, bool debugMode, bool rerollMode, bool allowUnavailableReturn, string issuerName, bool drivenByBookPlanner = false)
     {
         Context.AutomationTarget = target;
         Context.AutomationRunId = runId;
         Context.BookId = bookId;
+        Context.DrivenByBookPlanner = drivenByBookPlanner;
         Context.DebugMode = debugMode;
         Context.RerollMode = rerollMode;
         Context.AllowUnavailableReturn = allowUnavailableReturn;
@@ -49,6 +50,7 @@ internal sealed class LeveAutomationController
         Context.AutomationTarget = default;
         Context.AutomationRunId = 0;
         Context.BookId = 0;
+        Context.DrivenByBookPlanner = false;
         Context.DebugMode = false;
         Context.RerollMode = false;
         Context.AllowUnavailableReturn = false;
@@ -60,6 +62,7 @@ internal sealed class LeveAutomationController
 
     internal void BeginActive(string profileName)
     {
+        ResetAcceptanceState();
         Context.AutomationState = LeveAutomationState.Active;
         Context.AutomationStatus = $"已开始理符任务，正在执行{profileName}。";
         Context.VisitedMarkers.Clear();
@@ -81,6 +84,7 @@ internal sealed class LeveAutomationController
 
     internal string Complete()
     {
+        ResetAcceptanceState();
         Context.AutomationRunId = 0;
         Context.AutomationState = LeveAutomationState.Complete;
         Context.AutomationStatus = Context.DebugMode
@@ -93,13 +97,26 @@ internal sealed class LeveAutomationController
 
     internal void Fail(string message)
     {
+        ResetAcceptanceState();
         Context.AutomationRunId = 0;
         Context.AutomationState = LeveAutomationState.Failed;
         Context.AutomationStatus = message;
     }
 
+    private void ResetAcceptanceState()
+    {
+        Context.AcceptRequestedAt = DateTime.MinValue;
+        Context.AcceptConfirmClicked = false;
+        Context.PendingFailureMessage = string.Empty;
+        Context.FailureCloseStartedAt = DateTime.MinValue;
+        Context.AllowanceExhaustedNotified = false;
+        Context.AllowanceExhaustedRunId = 0;
+        Context.AllowanceExhaustedChatText = string.Empty;
+    }
+
     private void ResetExecutionState()
     {
+        ResetAcceptanceState();
         Context.VisitedMarkers.Clear();
         Context.NoObjectiveSince = DateTime.MinValue;
         Context.NextMarkerSweepAt = DateTime.MinValue;

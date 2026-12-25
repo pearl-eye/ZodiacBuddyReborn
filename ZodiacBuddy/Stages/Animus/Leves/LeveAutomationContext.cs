@@ -12,6 +12,7 @@ internal sealed class LeveAutomationContext
     internal LeveAutomationState AutomationState;
     internal long AutomationRunId;
     internal uint BookId;
+    internal bool DrivenByBookPlanner;
     internal bool DebugMode;
     internal bool RerollMode;
     internal bool AllowUnavailableReturn;
@@ -22,6 +23,13 @@ internal sealed class LeveAutomationContext
     internal DateTime NextMarkerSweepAt = DateTime.MinValue;
     internal ulong CombatTargetId;
     internal Vector3? FieldNavigationDestination;
+    internal DateTime AcceptRequestedAt = DateTime.MinValue;
+    internal bool AcceptConfirmClicked;
+    internal string PendingFailureMessage = string.Empty;
+    internal DateTime FailureCloseStartedAt = DateTime.MinValue;
+    internal bool AllowanceExhaustedNotified;
+    internal long AllowanceExhaustedRunId;
+    internal string AllowanceExhaustedChatText = string.Empty;
     internal DateTime AcquireCompletedAt = DateTime.MinValue;
     internal DateTime InitiateRequestedAt = DateTime.MinValue;
     internal DateTime RewardCompletedAt = DateTime.MinValue;

@@ -78,11 +78,20 @@ internal partial class AnimusManager
     internal bool StartDebugLeveAutomation(uint leveId)
     {
         var target = BraveBook.GetAllLeveTargets().FirstOrDefault(candidate => candidate.LeveId == leveId);
-        return target.LeveId != 0 && StartLeveAutomation(target, 0, true);
+        if (target.LeveId == 0)
+            return false;
+
+        CancelBookAutomationForManualObjective();
+        return StartLeveAutomation(target, 0, true);
     }
 
-    private unsafe bool StartLeveAutomation(LeveObjectiveDefinition target, uint bookId, bool debugMode, bool allowUnavailableReturn = false, bool rerollMode = false)
+    private unsafe bool StartLeveAutomation(LeveObjectiveDefinition target, uint bookId, bool debugMode,
+        bool allowUnavailableReturn = false, bool rerollMode = false, bool drivenByBookPlanner = false)
     {
+        // A validation failure must not report a previous attempt's error to the planner.
+        if (_leveAutomation.State == LeveAutomationState.Failed)
+            _leveAutomation.Reset();
+
         if (!LeveExecutionProfiles.TryGet(target.LeveId, out _))
         {
             Service.PluginLog.Warning($"[ZodiacBuddy/LEVE] No execution profile is registered for LeveId={target.LeveId}.");
@@ -113,6 +122,17 @@ internal partial class AnimusManager
             }
         }
 
+        if (CheckLeveAllowanceForAcquisition(target, rerollMode, out var allowanceMessage) != LeveAllowanceCheckStatus.Allowed)
+        {
+            if (!drivenByBookPlanner)
+                CancelActiveRun();
+            _leveAutomation.Fail(allowanceMessage);
+            Service.PluginLog.Warning($"[ZodiacBuddy/LEVE] {allowanceMessage}");
+            if (!drivenByBookPlanner)
+                ZodiacBuddyPlugin.PrintError(allowanceMessage);
+            return false;
+        }
+
         StartLeveTravel(target);
         if (!_automationRun.HasActiveRun)
             return false;
@@ -124,7 +144,8 @@ internal partial class AnimusManager
             debugMode,
             rerollMode,
             allowUnavailableReturn,
-            GetLeveIssuerName(target.Issuer));
+            GetLeveIssuerName(target.Issuer),
+            drivenByBookPlanner: drivenByBookPlanner);
         Svc.Framework.Update -= ObserveLeveAutomation;
         Svc.Framework.Update += ObserveLeveAutomation;
         return true;

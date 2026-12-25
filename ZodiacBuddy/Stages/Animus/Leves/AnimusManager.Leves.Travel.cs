@@ -79,7 +79,7 @@ internal partial class AnimusManager
         var marker = ResolveLeveStartTravelDestination(rawMarker) ?? rawMarker;
         var player = Player.Object;
         var distance = player == null ? 0f : Vector3.Distance(player.Position, marker);
-        var shouldFly = distance >= LeveStartFlightDistance;
+        var shouldFly = distance > LeveStartFlightDistance;
         if (shouldFly && !Svc.Condition[ConditionFlag.Mounted])
         {
             if (!EzThrottler.Throttle("ZBR_LeveStartMount", 1000))

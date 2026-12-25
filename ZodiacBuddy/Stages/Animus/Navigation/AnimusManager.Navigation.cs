@@ -223,7 +223,8 @@ internal partial class AnimusManager
             or NavigationPurpose.EnemySpawnRelocation
             or NavigationPurpose.TargetFollow
             or NavigationPurpose.FateTravel
-            or NavigationPurpose.BookExchangeTravel;
+            or NavigationPurpose.BookExchangeTravel
+            or NavigationPurpose.LeveMapFlagTravel;
     private void RestartOwnedNavigation()
     {
         var descriptor = _restartNavigation;

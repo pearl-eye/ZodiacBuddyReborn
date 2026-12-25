@@ -37,7 +37,7 @@ internal partial class AnimusManager
     private const float LeveEnemyApproachDistance = 3.5f;
     private const float LeveMarkerArrivalDistance = 5f;
     private const float LeveMarkerHorizontalArrivalDistance = 3f;
-    private const float LeveStartFlightDistance = 35f;
+    private const float LeveStartFlightDistance = 30f;
     private const int LeveStartDismountRecoveryMs = 3000;
     private const int LeveStartLandingRecoveryMaxAttempts = 4;
     private const float LeveStartLandingRecoveryRadius = 10f;

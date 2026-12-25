@@ -44,6 +44,16 @@ internal sealed class TargetInfoWindow : PluginWindow
             Service.Configuration.Save();
         }
 
+        var autoExchange = Service.Configuration.AutoExchangeBraveBook;
+        if (ImGui.Checkbox("自动领书与连续换书", ref autoExchange))
+        {
+            Service.Configuration.AutoExchangeBraveBook = autoExchange;
+            Service.Configuration.Save();
+        }
+
+        if (ImGui.IsItemHovered())
+            ImGui.SetTooltip("未持有文书或当前文书完成后，自动前往摩杜纳找古·茱萨娜兑换下一卷黄道文书并连续执行，直至全部完成或诗学不足。");
+
         var bookAutomation = automation.GetBookAutomationSnapshot();
         var enemyAutomation = automation.GetEnemyAutomationSnapshot();
         var leveAutomation = automation.GetLeveAutomationSnapshot();

@@ -22,7 +22,16 @@ internal partial class AnimusManager
             return;
         }
 
-        if (!Svc.ClientState.IsLoggedIn || IsBookAutomationTransitionBlocked())
+        if (!Svc.ClientState.IsLoggedIn)
+            return;
+
+        if (_bookState.CurrentObjectiveKind == BookObjectiveKind.BookExchange)
+        {
+            HandleBookExchangeObjective();
+            return;
+        }
+
+        if (IsBookAutomationTransitionBlocked())
             return;
 
         var relicNote = RelicNote.Instance();
@@ -33,6 +42,18 @@ internal partial class AnimusManager
         {
             if (_bookState.CurrentObjectiveKind == BookObjectiveKind.Dungeon && IsDungeonEnvironmentActive())
                 return;
+
+            if (relicNote->RelicNoteId == 0
+                && Service.Configuration.AutoExchangeBraveBook
+                && IsCompletedBookClearedByServer())
+            {
+                var previousBookId = _bookState.AutomationBookId;
+                var previousBookName = string.IsNullOrWhiteSpace(_bookState.AutomationBookName) ? "当前黄道文书" : _bookState.AutomationBookName;
+                _bookState.CompletedObjectives = _bookState.TotalObjectives;
+                Service.PluginLog.Verbose($"[ZodiacBuddy/BOOK] BookId={previousBookId} cleared to 0 after completing final objective; starting automatic exchange for next book.");
+                BeginBookExchangeObjective(previousBookId, true, $"{previousBookName}已完成，准备前往摩杜纳兑换下一卷黄道文书。", advanceImmediately: false);
+                return;
+            }
 
             FailBookAutomation("当前文书已更换，停止自动执行。");
             return;
@@ -61,6 +82,13 @@ internal partial class AnimusManager
             _bookState.CompletedObjectives = CountCompletedBookObjectives(relicNote, book);
             if (_bookState.TotalObjectives > 0 && _bookState.CompletedObjectives >= _bookState.TotalObjectives)
             {
+                if (Service.Configuration.AutoExchangeBraveBook)
+                {
+                    Service.PluginLog.Verbose($"[ZodiacBuddy/BOOK] bookId={_bookState.AutomationBookId} name='{book.Name}' completed ({_bookState.CompletedObjectives}/{_bookState.TotalObjectives}); starting automatic exchange for next book.");
+                    BeginBookExchangeObjective(_bookState.AutomationBookId, true, $"{book.Name}已完成，准备前往摩杜纳兑换下一卷黄道文书。", advanceImmediately: false);
+                    return;
+                }
+
                 FinishBookAutomation(BookAutomationState.Completed, $"{book.Name}已完成。", true);
                 return;
             }
@@ -103,6 +131,86 @@ internal partial class AnimusManager
         if (!DispatchCurrentBookObjective())
             FailBookAutomation($"无法开始执行{GetCurrentBookObjectiveLabel()}。");
     }
+    private unsafe void HandleBookExchangeObjective()
+    {
+        if (Svc.Condition[ConditionFlag.BoundByDuty])
+            return;
+
+        TickBookExchange();
+        _bookState.AutomationStatus = _bookExchangeStatus;
+
+        switch (_bookExchangeState)
+        {
+            case BookExchangeState.Acquired:
+            {
+                var acquiredBookId = _bookExchangeAcquiredBookId;
+                StopBookExchangeState(false);
+
+                var relicNote = RelicNote.Instance();
+                var activeBookId = relicNote != null && relicNote->RelicNoteId != 0 ? relicNote->RelicNoteId : acquiredBookId;
+                if (relicNote == null || activeBookId == 0 || !BraveBook.TryGetValue(activeBookId, out var newBook))
+                {
+                    FailBookAutomation("已兑换新黄道文书，但无法读取新文书数据。");
+                    return;
+                }
+
+                CancelActiveRun();
+                _bookState.AutomationBookId = activeBookId;
+                _bookState.AutomationBookName = newBook.Name;
+                ClearCurrentBookObjective();
+                _bookState.FateTerritoryDwellUntil = DateTime.MinValue;
+                _bookState.TotalObjectives = CountBookObjectives(newBook);
+                _bookState.CompletedObjectives = CountCompletedBookObjectives(relicNote, newBook);
+                _bookCoordinator.Reset(relicNote, newBook);
+                _bookState.AutomationStatus = $"已领取{newBook.Name}，开始自动执行（{_bookState.CompletedObjectives}/{_bookState.TotalObjectives}）。";
+                LogBookProgressSnapshot(relicNote, newBook, "exchange-acquired");
+                LogBookSlotSnapshot(relicNote, newBook);
+                Service.Plugin.PrintStepProgress($"已领取{newBook.Name}，开始自动执行。");
+                return;
+            }
+            case BookExchangeState.AllBooksCompleted:
+                StopBookExchangeState(false);
+                FinishBookAutomation(
+                    BookAutomationState.Completed,
+                    "当前装备的魂晶武器已完成全部黄道文书，请前往黑衣森林北部林区（林场水车）找加尔赞强化。",
+                    true);
+                return;
+            case BookExchangeState.Failed:
+            {
+                var reason = string.IsNullOrWhiteSpace(_bookExchangeFailureReason)
+                    ? "自动领取或兑换黄道文书失败。"
+                    : _bookExchangeFailureReason;
+                StopBookExchangeState(false);
+                FailBookAutomation(reason);
+                return;
+            }
+            case BookExchangeState.Idle:
+                FailBookAutomation("自动领书流程意外中断。");
+                return;
+        }
+    }
+
+    private bool IsCompletedBookClearedByServer()
+    {
+        if (_bookState.TotalObjectives <= 0)
+            return false;
+
+        if (_bookState.CompletedObjectives >= _bookState.TotalObjectives)
+            return true;
+
+        if (_bookState.CompletedObjectives < _bookState.TotalObjectives - 1)
+            return false;
+
+        return _bookState.CurrentObjectiveKind switch
+        {
+            BookObjectiveKind.Enemy => IsCompletedEnemyObjectiveReadyForPlannerRelease(),
+            BookObjectiveKind.Dungeon => _dungeonAutomationState == DungeonAutomationState.Complete,
+            BookObjectiveKind.Fate => _fateAutomation.State == FateAutomationState.Completed,
+            BookObjectiveKind.Leve => _leveAutomation.State == LeveAutomationState.Complete,
+            _ => false,
+        };
+    }
+
     private unsafe bool HandleCurrentBookObjective(RelicNote* relicNote, BraveBook book)
     {
         if (_bookState.CurrentObjectiveKind == BookObjectiveKind.None)

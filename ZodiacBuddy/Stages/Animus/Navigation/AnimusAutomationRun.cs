@@ -251,13 +251,13 @@ internal sealed class AnimusAutomationRun : IDisposable
         return true;
     }
 
-    public bool TryStartGroundGuidedFlight(Vector3 pathStart, Vector3 destination, float clearance, Func<bool> paused, Action<AnimusNavigationResult> completed)
+    public bool TryStartGroundGuidedFlight(Vector3 pathStart, Vector3 destination, float clearance, Func<bool> paused, Action<AnimusNavigationResult> completed, float arrivalDistance = ArrivalDistance)
     {
         if (!HasActiveRun)
             return false;
 
         ReplaceNavigation();
-        if (IsAtDestination(destination))
+        if (IsAtDestination(destination, arrivalDistance))
         {
             State = AnimusAutomationRunState.Arrived;
             completed(AnimusNavigationResult.Arrived);
@@ -288,6 +288,7 @@ internal sealed class AnimusAutomationRun : IDisposable
         _guidedPathfindTask = pathfindTask;
         _guidedPathfindCancellation = cancellation;
         _guidedFlightClearance = clearance;
+        _navigationArrivalDistance = Math.Max(0.1f, arrivalDistance);
         _navigationOwned = true;
         State = AnimusAutomationRunState.GeneratingPath;
         Svc.Framework.Update -= ObserveNavigation;

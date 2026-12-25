@@ -25,6 +25,7 @@ public class PluginConfiguration : IPluginConfiguration {
 
     [JsonPropertyName("IsAtmaManagerEnabled")]
     public bool IsAtmaManagerEnabled { get; set; } = false;
+    public bool AutoExchangeBraveBook { get; set; } = true;
     public BonusLightConfiguration BonusLight { get; } = new();
 
     public NovusConfiguration Novus { get; } = new();

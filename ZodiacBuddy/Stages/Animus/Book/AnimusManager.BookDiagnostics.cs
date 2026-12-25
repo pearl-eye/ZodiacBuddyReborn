@@ -117,6 +117,9 @@ internal partial class AnimusManager
         if (_bookState.CurrentObjectiveKind == BookObjectiveKind.None)
             return string.Empty;
 
+        if (_bookState.CurrentObjectiveKind == BookObjectiveKind.BookExchange)
+            return "领取 / 兑换黄道文书";
+
         var kind = _bookState.CurrentObjectiveKind switch
         {
             BookObjectiveKind.Enemy => "讨伐",

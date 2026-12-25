@@ -27,6 +27,7 @@ internal enum BookObjectiveKind
     Dungeon,
     Fate,
     Leve,
+    BookExchange,
 }
 
 internal readonly record struct BookAutomationSnapshot(
@@ -80,6 +81,15 @@ internal partial class AnimusManager
         var relicNote = RelicNote.Instance();
         if (relicNote == null || relicNote->RelicNoteId == 0)
         {
+            if (Service.Configuration.AutoExchangeBraveBook)
+            {
+                _bookState.AutomationBookId = 0;
+                _bookState.AutomationBookName = "黄道十二文书";
+                _bookState.TotalObjectives = 0;
+                _bookState.CompletedObjectives = 0;
+                return BeginBookExchangeObjective(0, false, "当前未持有黄道文书，准备前往摩杜纳领取下一卷。", advanceImmediately: true);
+            }
+
             ZodiacBuddyPlugin.PrintError("未找到当前持有的黄道文书。");
             return false;
         }
@@ -104,6 +114,12 @@ internal partial class AnimusManager
 
         if (_bookState.TotalObjectives > 0 && _bookState.CompletedObjectives >= _bookState.TotalObjectives)
         {
+            if (Service.Configuration.AutoExchangeBraveBook)
+            {
+                Service.PluginLog.Verbose($"[ZodiacBuddy/BOOK] bookId={bookId} name='{book.Name}' is already complete ({_bookState.CompletedObjectives}/{_bookState.TotalObjectives}); starting automatic book exchange.");
+                return BeginBookExchangeObjective(bookId, true, $"{book.Name}已完成，准备前往摩杜纳兑换下一卷黄道文书。", advanceImmediately: true);
+            }
+
             _bookState.AutomationState = BookAutomationState.Completed;
             _bookState.AutomationStatus = $"{book.Name}已完成。";
             Service.PluginLog.Verbose($"[ZodiacBuddy/BOOK] bookId={bookId} name='{book.Name}' is already complete ({_bookState.CompletedObjectives}/{_bookState.TotalObjectives}).");
@@ -147,6 +163,38 @@ internal partial class AnimusManager
         _bookState.CurrentFateProbe = false;
         _bookState.CurrentLeveReroll = false;
         Service.PluginLog.Verbose("[ZodiacBuddy/BOOK] Automatic book sequencing stopped because the user selected an objective manually.");
+    }
+
+    private bool BeginBookExchangeObjective(uint previousBookId, bool previousBookWasComplete, string startMessage, bool advanceImmediately)
+    {
+        if (_dungeonAutoDutyStarted && !AutoDutyIpc.IsStopped())
+            AutoDutyIpc.Stop();
+
+        StopBookFateGrinding("开始自动领书", true);
+        _bookState.CurrentObjectiveKind = BookObjectiveKind.BookExchange;
+        _bookState.CurrentObjective = null;
+        _bookState.CurrentFateProbe = false;
+        _bookState.CurrentLeveReroll = false;
+        _bookState.FateTerritoryDwellUntil = DateTime.MinValue;
+        _bookState.AutomationState = BookAutomationState.Running;
+        _bookState.AutomationStatus = startMessage;
+
+        if (!StartBookExchange(previousBookId, previousBookWasComplete))
+        {
+            var reason = string.IsNullOrWhiteSpace(_bookExchangeFailureReason)
+                ? "无法开始自动领取黄道文书。"
+                : _bookExchangeFailureReason;
+            StopBookExchangeState(false);
+            FailBookAutomation(reason);
+            return false;
+        }
+
+        Service.Plugin.PrintStepProgress(startMessage);
+        Svc.Framework.Update -= TickBookAutomation;
+        Svc.Framework.Update += TickBookAutomation;
+        if (advanceImmediately)
+            AdvanceBookAutomation();
+        return _bookState.AutomationState is BookAutomationState.Running or BookAutomationState.Completed;
     }
 
     private void TickBookAutomation(IFramework framework)

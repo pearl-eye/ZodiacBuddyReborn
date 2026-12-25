@@ -73,7 +73,7 @@ internal partial class AnimusManager : IDisposable {
     private bool _enemyCompletionReleasePrepared = false;
     private DateTime _enemyCompletionCombatClearSince = DateTime.MinValue;
     private enum PathingContext { None, Enemy, Fate, Leve }
-    private enum NavigationPurpose { InitialEnemyMapFlagTravel, EnemySpawnRelocation, EnemyLandingRecovery, EnemyTargetFollowRecovery, EnemyAggroCleanup, TargetFollow, FateTravel, UGhamaroMineGroundHandoff, LeveMapFlagTravel }
+    private enum NavigationPurpose { InitialEnemyMapFlagTravel, EnemySpawnRelocation, EnemyLandingRecovery, EnemyTargetFollowRecovery, EnemyAggroCleanup, TargetFollow, FateTravel, UGhamaroMineGroundHandoff, LeveMapFlagTravel, BookExchangeTravel }
     private enum NavigationRestartPolicy { PreserveFlight, WalkAfterUnstuck }
     private enum EnemyMountedTravelMode { Ground, Flight }
     private sealed class NavigationRestartDescriptor
@@ -181,6 +181,7 @@ internal partial class AnimusManager : IDisposable {
         => _automationRun.Start();
     private void CancelActiveRun()
     {
+        StopBookExchangeState(true);
         StopFateAutomationState(true);
         StopLeveAutomationState(true);
         StopDungeonAutomationState(true);

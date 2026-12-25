@@ -122,7 +122,7 @@ internal partial class AnimusManager
         StartUnstuckMonitoring();
         return true;
     }
-    private bool StartGroundGuidedFlight(Vector3 destination, Action<AnimusNavigationResult> completed, NavigationPurpose purpose, NavigationRestartPolicy restartPolicy, Func<Vector3?>? destinationResolver = null, Action<NavigationRestartDescriptor, AnimusNavigationResult>? terminalResultHandler = null, int unstuckAttempts = 0)
+    private bool StartGroundGuidedFlight(Vector3 destination, Action<AnimusNavigationResult> completed, NavigationPurpose purpose, NavigationRestartPolicy restartPolicy, Func<Vector3?>? destinationResolver = null, Action<NavigationRestartDescriptor, AnimusNavigationResult>? terminalResultHandler = null, int unstuckAttempts = 0, float arrivalDistance = 3f)
     {
         if (Player.Object is not { } player)
             return false;
@@ -131,13 +131,13 @@ internal partial class AnimusManager
         if (pathStart is not Vector3 groundStart)
         {
             Service.PluginLog.Verbose($"[ZodiacBuddy/NAV] Ground-guided flight projection was unavailable for {destination}; using ground navigation.");
-            return StartSimpleMove(destination, false, completed, purpose, restartPolicy, destinationResolver, terminalResultHandler, unstuckAttempts);
+            return StartSimpleMove(destination, false, completed, purpose, restartPolicy, destinationResolver, terminalResultHandler, unstuckAttempts, arrivalDistance);
         }
 
-        var descriptor = new NavigationRestartDescriptor(_automationRun.ActiveRunId, destination, destinationResolver, true, completed, purpose, restartPolicy, terminalResultHandler, unstuckAttempts, true);
+        var descriptor = new NavigationRestartDescriptor(_automationRun.ActiveRunId, destination, destinationResolver, true, completed, purpose, restartPolicy, terminalResultHandler, unstuckAttempts, true, arrivalDistance);
         _restartNavigation = descriptor;
         var activeEnemyTarget = _activeEnemyTarget;
-        var accepted = _automationRun.TryStartGroundGuidedFlight(groundStart, destination, GroundGuidedFlightClearance, () => _advancedUnstuck.IsRunning, result => CompleteGroundGuidedNavigationResult(descriptor, result));
+        var accepted = _automationRun.TryStartGroundGuidedFlight(groundStart, destination, GroundGuidedFlightClearance, () => _advancedUnstuck.IsRunning, result => CompleteGroundGuidedNavigationResult(descriptor, result), arrivalDistance);
         LogInitialEnemyMapFlagNavigation(descriptor, activeEnemyTarget, accepted);
         if (!accepted)
         {
@@ -222,7 +222,8 @@ internal partial class AnimusManager
         => purpose is NavigationPurpose.InitialEnemyMapFlagTravel
             or NavigationPurpose.EnemySpawnRelocation
             or NavigationPurpose.TargetFollow
-            or NavigationPurpose.FateTravel;
+            or NavigationPurpose.FateTravel
+            or NavigationPurpose.BookExchangeTravel;
     private void RestartOwnedNavigation()
     {
         var descriptor = _restartNavigation;
@@ -252,7 +253,7 @@ internal partial class AnimusManager
 
         if (SupportsGroundGuidedFlightRecovery(descriptor.Purpose) && descriptor.Fly && descriptor.UnstuckAttempts == 1)
         {
-            StartGroundGuidedFlight(point, descriptor.Completed, descriptor.Purpose, descriptor.RestartPolicy, descriptor.DestinationResolver, descriptor.TerminalResultHandler, descriptor.UnstuckAttempts);
+            StartGroundGuidedFlight(point, descriptor.Completed, descriptor.Purpose, descriptor.RestartPolicy, descriptor.DestinationResolver, descriptor.TerminalResultHandler, descriptor.UnstuckAttempts, descriptor.ArrivalDistance);
             return;
         }
 
